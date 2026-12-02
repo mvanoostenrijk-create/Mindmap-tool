@@ -41,6 +41,6 @@ Gebruiker werkt met beperkte tokens: één fase per sessie, geen frameworks, gee
 
 10. Prioriteit 1 t/m 9 als gekleurd rondje (opmaakvenster en contextmenu) — KLAAR, getest in Chromium; gebruiker ziet het live. Import van prioriteiten uit een echte MindMeister-export niet getest.
 
-Publicatie: na samenvoegen kan het tot ~10 min duren voor een apparaat de nieuwe versie laadt (cache van GitHub Pages; `sw.js` haalt via de browsercache op). Een oude Pages-run (b07792d, 2 dec) hangt in de wachtrij en is niet te annuleren.
+Publicatie: `sw.js` haalt online op met `cache: 'no-cache'` (vraagt altijd na bij de server), zodat een update na opnieuw openen meteen zichtbaar is in plaats van pas na de 10 min cache van GitHub Pages; de CDN van GitHub kan nog kort de oude versie geven. Een oude Pages-run (b07792d, 2 dec) hangt in de wachtrij en is niet te annuleren.
 
 Buiten scope: delen/samenwerken. README.md is de gebruikershandleiding: bijwerken bij nieuwe functies. Privé-tool, geen gevoelige informatie.
