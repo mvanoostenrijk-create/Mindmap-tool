@@ -435,6 +435,18 @@ canvas.addEventListener('pointerdown', e => {
   } else if (!id && multi) { g = { type: 'box', x0: e.clientX, y0: e.clientY, moved: false }; }
   else if (id) { select(id); g = { type: 'node', id, x0: e.clientX, y0: e.clientY, moved: false }; }
   else g = { type: 'pan', x0: e.clientX, y0: e.clientY, vx: view.x, vy: view.y, moved: false };
+  if (e.pointerType !== 'mouse' && (g.type === 'node' || g.type === 'item')) {   // vinger (of pen) stil vasthouden = contextmenu
+    const h = g; h.timer = setTimeout(() => { if (g === h && !h.moved) { h.held = true; ctx.open(h.x0, h.y0, true); } }, 500);
+  }
+});
+// Rechtermuisklik (ook trackpad op de iPad; op Android ook lang drukken) op een tak of element. Lege achtergrond: gewone browsermenu.
+canvas.addEventListener('contextmenu', e => {
+  const nodeEl = e.target.closest('.node'), itemEl = e.target.closest('.item'), id = (nodeEl || itemEl)?.dataset.id;
+  if (!id || editing === id) return;
+  e.preventDefault(); commitEdit();
+  if (itemEl) { if (!more.has(id) && selItem !== id) selectItem(id); } else select(id);
+  if (g) g.held = true;
+  ctx.open(e.clientX, e.clientY, !!g);
 });
 
 function pinchState() {
@@ -445,6 +457,7 @@ function pinchState() {
 canvas.addEventListener('pointermove', e => {
   if (!pts.has(e.pointerId) || !g) return;
   pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (g.held) return;   // contextmenu staat open: niet meer slepen
   const dx = e.clientX - g.x0, dy = e.clientY - g.y0;
   if (g.type === 'pinch' && pts.size >= 2) {
     const p = pinchState();
@@ -500,7 +513,8 @@ function pointerEnd(e, cancelled) {
   const was = g;
   if (!was) return;
   if (was.type === 'pinch') { if (pts.size < 2) g = null; return; }
-  endDrag(); g = null;
+  endDrag(); g = null; clearTimeout(was.timer);
+  if (was.held) return ctx.release();
   if (was.type === 'item' || was.type === 'size') {
     if (was.moved) { touch(); render(); return; }
     const now = Date.now(), id = was.it.id;
@@ -1115,13 +1129,15 @@ const format = (() => {
       ...ICONS.map(ic => chip(ic, n.icon === ic, () => { change(() => { n.icon = ic; }); draw(); })));
     files.draw();
   }
-  function open() {
+  function open(at) {
     commitEdit();
     if (!sel || !info.get(sel)) { sel = map.root.id; render(); }
     id = sel; const n = node(), t = map.theme || {};
     $('fNote').value = n.note || ''; $('fLink').value = n.link || '';
     $('fStyle').value = t.style || 'omlijnd'; $('fEdge').value = t.edge || 'boog'; $('fPal').value = t.palette || 'kleurrijk';
     draw(); fillMaps(); media.reset(); files.reset(); $('fmt').hidden = false; $('shade').hidden = false;
+    const el = typeof at === 'string' && $(at);   // vanuit het contextmenu: meteen naar dat onderdeel
+    if (el) { (at === 'fStyle' ? el.closest('label').previousElementSibling : el.closest('.grp, label')).scrollIntoView({ block: 'start' }); if (el.matches('input, textarea')) el.focus(); }
   }
   // Doorklikken naar een andere mindmap: keuzelijst per map, plus een nieuwe mindmap met de tekst van deze tak als titel
   const pick = document.createElement('select'), grp = document.createElement('div'), pair = document.createElement('div'), browse = document.createElement('button');
@@ -1170,7 +1186,48 @@ const format = (() => {
   $('fStyle').onchange = $('fEdge').onchange = $('fPal').onchange = setTheme;
   $('tFmt').onclick = open;
   $('fmt').onsubmit = e => { e.preventDefault(); close(); };
-  return { close, node, draw };
+  return { close, node, draw, open, ICONS };
+})();
+
+/* ---------- Contextmenu: rechtermuisklik, of op touch de vinger vasthouden op een tak of element ---------- */
+const ctx = (() => {
+  const box = document.createElement('div'); box.id = 'ctx'; box.hidden = true; box.setAttribute('role', 'menu'); document.body.append(box);
+  const div = (cls, kids) => { const d = document.createElement('div'); d.className = cls; d.append(...kids); return d; };
+  const btn = (text, fn, title) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; if (title) b.title = title; b.onclick = fn; return b; };
+  const swatch = (bg, on, fn) => { const b = btn('', () => { fn(); draw(); }, 'Kleur'); b.style.background = bg; b.classList.toggle('on', on); return b; };
+  const tools = ids => ids.filter(t => !$(t).disabled).map(t => btn($(t).textContent, () => { close(); $(t).click(); }));   // zelfde knoppen als onderin
+  const PARTS = [['Afbeelding…', 'fImgPick'], ['Bijlage…', 'fFilePick'], ['Notitie…', 'fNote'], ['Link…', 'fLink'], ['Doorklikken…', 'fMap'], ['Thema…', 'fStyle']];
+  function draw() {
+    const i = sel && info.get(sel), it = !i && selItem && item(selItem), parts = [];
+    if (i) {
+      const n = i.node, cur = i.color % COLORS.length;
+      if (i.depth) parts.push(div('chips', COLORS.map((c, k) => swatch(c, k === cur, () => change(() => { n.color = k; })))));
+      parts.push(div('chips', ['', ...format.ICONS].map(ic => {
+        const b = btn(ic || 'geen', () => { change(() => { if (ic) n.icon = ic; else delete n.icon; }); draw(); });
+        b.classList.toggle('on', (n.icon || '') === ic); return b;
+      })));
+      parts.push(div('list', PARTS.map(([t, at]) => btn(t, () => { close(); format.open(at); }))));
+      parts.push(div('list', tools(['tChild', 'tSib', 'tEdit', 'tFold', 'tLink', 'tTask', 'tDel'])));
+    } else if (it) {
+      parts.push(div('chips', ICOL.map((c, k) => swatch(c.f, k === (it.color || 0), () => { const l = picks().map(item).filter(Boolean); change(() => { for (const o of l) o.color = k; }); }))));
+      parts.push(div('list', tools(['tEdit', 'tLink', 'tDel'])));
+    } else return false;
+    box.replaceChildren(...parts); return true;
+  }
+  // held: de vinger ligt nog op het scherm; het menu reageert pas kort na loslaten, anders telt het loslaten als tik op een knop
+  function open(x, y, held) {
+    if (!draw()) return close();
+    box.hidden = false; box.style.pointerEvents = held ? 'none' : '';
+    const w = box.offsetWidth, h = box.offsetHeight, d = held ? 16 : 2, m = 8;
+    box.style.left = Math.max(m, x + d + w > innerWidth - m ? x - d - w : x + d) + 'px';
+    box.style.top = Math.max(m, Math.min(innerHeight - m - h, y + d + h > innerHeight - m ? y - d - h : y + d)) + 'px';
+  }
+  function close() { box.hidden = true; }
+  const release = () => setTimeout(() => { box.style.pointerEvents = ''; }, 300);
+  document.addEventListener('pointerdown', e => { if (!box.hidden && !box.contains(e.target)) close(); }, true);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !box.hidden) { e.stopImmediatePropagation(); close(); } }, true);
+  addEventListener('resize', close); canvas.addEventListener('wheel', close, { passive: true });
+  return { open, close, release };
 })();
 
 /* ---------- Sleutels voor koppelingen (per apparaat, in localStorage) ---------- */

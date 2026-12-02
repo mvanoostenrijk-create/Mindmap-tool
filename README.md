@@ -48,6 +48,7 @@ De titel van een mindmap is de tekst van het middelste blok.
 | Tak verwijderen | Delete of Backspace | Knop "Verwijder" |
 | In- of uitklappen | Spatie | Rondje naast de tak, of knop "Klap in/uit" |
 | Navigeren tussen takken | Pijltjestoetsen | |
+| Menu met opmaak en acties | Esc sluit het menu | Rechtermuisklik op een tak of element; op iPad of telefoon de vinger even (een halve seconde) stil op de tak houden |
 | Ongedaan maken | Ctrl+Z | ↶ |
 | Opnieuw uitvoeren | Ctrl+Y of Ctrl+Shift+Z | ↷ |
 
@@ -57,7 +58,7 @@ De titel van een mindmap is de tekst van het middelste blok.
 
 ## Opmaak
 
-Selecteer een tak en klik op "Opmaak".
+Selecteer een tak en klik op "Opmaak". Sneller: klik met de rechtermuisknop op de tak, of houd op de iPad je vinger even stil op de tak. Dan verschijnt een menu met de kleuren en iconen (meteen te kiezen; het menu blijft open zodat je ook beide kunt doen), knoppen die het opmaakvenster openen bij afbeelding, bijlage, notitie, link, doorklikken of thema, en de gewone knoppen zoals "+ Subtak" en "Verwijder". Op een whiteboard-element toont het menu de kleuren, "Bewerk", "Verbind" en "Verwijder". Klik ernaast of druk op Esc om het menu te sluiten. Rechtsklikken op de lege achtergrond of in tekst die je aan het bewerken bent geeft het gewone menu van de browser.
 
 - **Kleur:** geldt voor de tak en alle takken eronder.
 - **Icoon:** verschijnt vóór de tekst.
