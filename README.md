@@ -58,10 +58,11 @@ De titel van een mindmap is de tekst van het middelste blok.
 
 ## Opmaak
 
-Selecteer een tak en klik op "Opmaak". Sneller: klik met de rechtermuisknop op de tak, of houd op de iPad je vinger even stil op de tak. Dan verschijnt een menu met de kleuren en iconen (meteen te kiezen; het menu blijft open zodat je ook beide kunt doen), knoppen die het opmaakvenster openen bij afbeelding, bijlage, notitie, link, doorklikken of thema, en de gewone knoppen zoals "+ Subtak" en "Verwijder". Op een whiteboard-element toont het menu de kleuren, "Bewerk", "Verbind" en "Verwijder". Klik ernaast of druk op Esc om het menu te sluiten. Rechtsklikken op de lege achtergrond of in tekst die je aan het bewerken bent geeft het gewone menu van de browser.
+Selecteer een tak en klik op "Opmaak". Sneller: klik met de rechtermuisknop op de tak, of houd op de iPad je vinger even stil op de tak. Dan verschijnt een menu met de kleuren, iconen en prioriteiten (meteen te kiezen; tik nogmaals op de gekozen prioriteit om hem weg te halen; het menu blijft open zodat je ook beide kunt doen), knoppen die het opmaakvenster openen bij afbeelding, bijlage, notitie, link, doorklikken of thema, en de gewone knoppen zoals "+ Subtak" en "Verwijder". Op een whiteboard-element toont het menu de kleuren, "Bewerk", "Verbind" en "Verwijder". Klik ernaast of druk op Esc om het menu te sluiten. Rechtsklikken op de lege achtergrond of in tekst die je aan het bewerken bent geeft het gewone menu van de browser.
 
 - **Kleur:** geldt voor de tak en alle takken eronder.
 - **Icoon:** verschijnt vóór de tekst.
+- **Prioriteit:** een gekleurd rondje met een cijfer vóór de tekst, van 1 (rood, meest dringend) via oranje, geel en groen naar 9 (blauw, minst dringend). Te combineren met een icoon. In de tekstexport staat het als ① t/m ⑨, en Claude ziet de prioriteit ook.
 - **Afbeelding:** kies een eigen bestand of zoek een stockfoto. De afbeelding wordt verkleind tot een miniatuur en in de mindmap zelf bewaard; het origineel niet.
 - **Notitie:** extra toelichting. De tak krijgt een 🗒 en de notitie verschijnt onderin beeld als je de tak selecteert.
 - **Link:** een webadres. De tak krijgt een 🔗 en de link verschijnt onderin beeld als je de tak selecteert.
@@ -237,7 +238,7 @@ Dit staat los van de synchronisatie en is bedoeld als extra kopie.
 | Links en rechts van het midden | Afbeeldingen op volle grootte |
 | Notities, als platte tekst | |
 | Weblinks | Taken en opmerkingen uit MindMeister |
-| De meest gebruikte iconen | Overige iconen |
+| De meest gebruikte iconen, en prioriteit 1 t/m 9 | Overige iconen |
 | Verbindingspijlen | |
 | Bijlagen (alleen uit een zip, en alleen als je bent ingelogd) | |
 | Afbeeldingen als miniatuur (alleen uit een zip) | |

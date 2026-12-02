@@ -131,6 +131,8 @@ select { font: inherit; font-size: 16px; color: var(--text); background: var(--b
 #world[data-style="gevuld"] .node.d2 { background: color-mix(in srgb, var(--c) 18%, var(--surface)); }
 #world[data-style="minimaal"] .node.d2 { background: transparent; border-color: transparent; }
 .txt[data-pre]::before { content: attr(data-pre); }
+.txt.prio { padding-left: 1.4em; background-repeat: no-repeat; background-position: 0 .1em; background-size: 1.15em 1.15em; }
+.chips .pchip { border-radius: 50%; border-color: transparent; font-weight: 700; }
 .txt[data-post]::after { content: attr(data-post); }
 .dlg { max-height: 84vh; overflow-y: auto; top: 6%; }
 .dlg .grp { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted); }
@@ -255,11 +257,12 @@ body { position: fixed; inset: 0; height: auto; }
   background: color-mix(in srgb, var(--accent) 12%, transparent); }
 
 /* Contextmenu (rechtermuisklik of vinger vasthouden) */
-#ctx { position: fixed; z-index: 12; display: flex; flex-direction: column; gap: 8px; width: min(296px, calc(100vw - 16px));
+#ctx { position: fixed; z-index: 12; display: flex; flex-direction: column; gap: 8px; width: min(312px, calc(100vw - 16px));
   max-height: calc(100dvh - 16px); overflow-y: auto; padding: 10px; background: var(--surface); border: 1px solid var(--line);
   border-radius: 12px; box-shadow: 0 8px 28px rgba(0, 0, 0, .25); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 #ctx .chips { gap: 4px; }
 #ctx .chips button { min-width: 32px; min-height: 32px; padding: 2px 4px; }
+#ctx .chips .pchip { min-width: 28px; min-height: 28px; }
 #ctx .list { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding-top: 8px; border-top: 1px solid var(--line); }
 #ctx .list button { min-height: 36px; padding: 6px 10px; text-align: left; border-color: transparent; }
 #ctx .list button:hover { border-color: var(--line); }

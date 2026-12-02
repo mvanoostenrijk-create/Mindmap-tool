@@ -68,6 +68,13 @@ const PALETTES = {
 let COLORS = PALETTES.kleurrijk.c;
 // Thema hoort bij de mindmap (synct mee): stijl van de takken, vorm van de lijnen, kleurenschema.
 const theme = () => { const t = map?.theme || {}; return { style: t.style || 'omlijnd', edge: t.edge || 'boog', pal: PALETTES[t.palette] || PALETTES.kleurrijk }; };
+// Prioriteit 1 (rood, dringend) t/m 9 (blauw): `node.prio`, getekend als gekleurd rondje met cijfer vóór de tekst (achtergrond van .txt)
+const PRIO = [['#e03131', '#fff'], ['#f0592a', '#fff'], ['#f76707', '#fff'], ['#f59f00', '#1c2330'], ['#fcc419', '#1c2330'], ['#94d82d', '#1c2330'], ['#37b24d', '#fff'], ['#1098ad', '#fff'], ['#1c7ed6', '#fff']];
+const PRIO_IMG = PRIO.map(([bg, fg], k) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'><circle cx='10' cy='10' r='10' fill='${bg}'/><text x='10' y='14.6' text-anchor='middle' font-family='Arial,Helvetica,sans-serif' font-size='13' font-weight='700' fill='${fg}'>${k + 1}</text></svg>`)}")`);
+function prioChip(p, on, fn) {
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'pchip'; b.textContent = p; b.title = 'Prioriteit ' + p;
+  b.style.background = PRIO[p - 1][0]; b.style.color = PRIO[p - 1][1]; b.classList.toggle('on', on); b.onclick = fn; return b;
+}
 const pre = n => (n.icon ? n.icon + ' ' : '') + (n.task ? (n.task.gone ? '⚠ ' : n.task.done ? '☑ ' : '☐ ') : '');
 const post = n => (n.note ? ' 🗒' : '') + (n.link ? ' 🔗' : '') + (n.map ? ' 🗺' : '') + (n.files?.length ? ' 📎' : '');
 const setLook = v => { v && v !== 'auto' ? document.documentElement.dataset.theme = v : delete document.documentElement.dataset.theme; };
@@ -168,6 +175,7 @@ function render() {
     if (i.depth) el.style.setProperty('--c', COLORS[i.color % COLORS.length]);
     const txt = el.firstChild, tog = el.lastChild, a = pre(n), z = post(n);
     if (a) txt.dataset.pre = a; else delete txt.dataset.pre;
+    txt.classList.toggle('prio', !!n.prio); txt.style.backgroundImage = n.prio ? PRIO_IMG[n.prio - 1] : '';
     if (z) txt.dataset.post = z; else delete txt.dataset.post;
     let im = el.querySelector('img');
     if (n.img) {
@@ -836,6 +844,8 @@ function parseFreemind(xml) {
     const icon = kids.map(k => k.tagName === 'icon' && FM_ICONS[k.getAttribute('BUILTIN')]).find(Boolean), link = el.getAttribute('LINK') || '';
     idOf.set(el.getAttribute('ID'), n.id);
     if (icon) n.icon = icon;
+    const pr = kids.map(k => k.tagName === 'icon' && /^full-([1-9])$/.exec(k.getAttribute('BUILTIN') || '')).find(Boolean);   // prioriteit uit MindMeister
+    if (pr) n.prio = +pr[1];
     if (/^https?:\/\//i.test(link)) { if (!/mindmeister\.com\/assets/i.test(link)) n.link = link; } else if (link) atts.push([n, link]);
     for (const k of kids) {
       if (k.tagName === 'arrowlink') arrows.push([n.id, k.getAttribute('DESTINATION')]);
@@ -1038,7 +1048,13 @@ function drawCanvas() {
     }
     x.globalAlpha = done ? 0.6 : 1;
     x.font = cs.fontWeight + ' ' + fs + FONT; x.fillStyle = ink;
-    const txt = el.firstChild, im = el.querySelector('img'), L = textLines(el), px = g.x + bw + txt.offsetLeft, py = g.y + bw + txt.offsetTop;
+    const txt = el.firstChild, im = el.querySelector('img'), L = textLines(el), pl = parseFloat(getComputedStyle(txt).paddingLeft) || 0;
+    const px = g.x + bw + txt.offsetLeft + pl, py = g.y + bw + txt.offsetTop;
+    if (n.prio) {   // gekleurd rondje met cijfer, zoals op het scherm
+      const r = fs * 0.575, cx = px - pl + r, cy = py + fs * 0.1 + r;
+      x.save(); x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); x.fillStyle = PRIO[n.prio - 1][0]; x.fill();
+      x.font = '700 ' + (fs * 0.75) + FONT; x.fillStyle = PRIO[n.prio - 1][1]; x.textAlign = 'center'; x.fillText(n.prio, cx, cy + fs * 0.04); x.restore();
+    }
     if (im && im.complete && im.naturalWidth) x.drawImage(im, g.x + bw + im.offsetLeft, g.y + bw + im.offsetTop, im.offsetWidth, im.offsetHeight);
     L[0] = pre(n) + L[0]; L[L.length - 1] += post(n);
     L.forEach((s, j) => { const y = py + (j + 0.5) * lh; x.fillText(s, px, y); if (done) x.fillRect(px, y, x.measureText(s).width, 1); });
@@ -1076,7 +1092,7 @@ function makePdf(cv) {   // één A4-pagina (liggend of staand) met de mindmap a
 function outline() {
   let s = '# ' + map.title + '\n\n';
   const flat = v => v.replace(/\s*\n\s*/g, ' ');
-  const label = c => (c.icon ? c.icon + ' ' : '') + (c.link ? '[' + flat(c.text) + '](' + c.link + ')' : flat(c.text));
+  const label = c => (c.prio ? String.fromCharCode(0x245F + c.prio) + ' ' : '') + (c.icon ? c.icon + ' ' : '') + (c.link ? '[' + flat(c.text) + '](' + c.link + ')' : flat(c.text));
   (function walk(n, depth) {
     for (const c of n.children) {
       const t = c.task && !c.task.gone ? c.task : null;
@@ -1127,6 +1143,8 @@ const format = (() => {
     }));
     $('fIcons').replaceChildren(chip('geen', !n.icon, () => { change(() => { delete n.icon; }); draw(); }),
       ...ICONS.map(ic => chip(ic, n.icon === ic, () => { change(() => { n.icon = ic; }); draw(); })));
+    $('fPrio').replaceChildren(chip('geen', !n.prio, () => { change(() => { delete n.prio; }); draw(); }),
+      ...PRIO.map((_, k) => prioChip(k + 1, n.prio === k + 1, () => { change(() => { n.prio = k + 1; }); draw(); })));
     files.draw();
   }
   function open(at) {
@@ -1206,6 +1224,7 @@ const ctx = (() => {
         const b = btn(ic || 'geen', () => { change(() => { if (ic) n.icon = ic; else delete n.icon; }); draw(); });
         b.classList.toggle('on', (n.icon || '') === ic); return b;
       })));
+      parts.push(div('chips', PRIO.map((_, k) => prioChip(k + 1, n.prio === k + 1, () => { change(() => { if (n.prio === k + 1) delete n.prio; else n.prio = k + 1; }); draw(); }))));
       parts.push(div('list', PARTS.map(([t, at]) => btn(t, () => { close(); format.open(at); }))));
       parts.push(div('list', tools(['tChild', 'tSib', 'tEdit', 'tFold', 'tLink', 'tTask', 'tDel'])));
     } else if (it) {
@@ -1341,7 +1360,7 @@ Schrijf takteksten in de stijl van de bestaande takken: kort, meestal een paar w
     const ids = new Map(); let text = '', k = 0, picked = '';
     (function walk(n, depth) {
       const id = 'n' + k++; ids.set(id, n.id);
-      text += '  '.repeat(depth) + `- [${id}] ${n.text.replace(/\s*\n\s*/g, ' ')}` + (n.note ? ` (notitie: ${n.note.replace(/\s*\n\s*/g, ' ')})` : '') + '\n';
+      text += '  '.repeat(depth) + `- [${id}] ${n.text.replace(/\s*\n\s*/g, ' ')}` + (n.prio ? ` (prioriteit ${n.prio})` : '') + (n.note ? ` (notitie: ${n.note.replace(/\s*\n\s*/g, ' ')})` : '') + '\n';
       if (n.id === sel) picked = `[${id}] ${n.text}`;
       n.children.forEach(c => walk(c, depth + 1));
     })(map.root, 0);
