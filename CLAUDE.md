@@ -39,6 +39,8 @@ Gebruiker werkt met beperkte tokens: één fase per sessie, geen frameworks, gee
 
 9. Contextmenu (rechtsklik; vinger vasthouden op iPad) met opmaak en acties — KLAAR, getest in Chromium (muis, nagebootste touch); gebruiker bevestigt dat het op de iPad werkt.
 
-10. Prioriteit 1 t/m 9 als gekleurd rondje (opmaakvenster en contextmenu) — GEBOUWD, getest in Chromium; iPad niet getest.
+10. Prioriteit 1 t/m 9 als gekleurd rondje (opmaakvenster en contextmenu) — KLAAR, getest in Chromium; gebruiker ziet het live. Import van prioriteiten uit een echte MindMeister-export niet getest.
+
+Publicatie: `sw.js` haalt online op met `cache: 'no-cache'` (vraagt altijd na bij de server), zodat een update na opnieuw openen meteen zichtbaar is in plaats van pas na de 10 min cache van GitHub Pages; de CDN van GitHub kan nog kort de oude versie geven. Een oude Pages-run (b07792d, 2 dec) hangt in de wachtrij en is niet te annuleren.
 
 Buiten scope: delen/samenwerken. README.md is de gebruikershandleiding: bijwerken bij nieuwe functies. Privé-tool, geen gevoelige informatie.
