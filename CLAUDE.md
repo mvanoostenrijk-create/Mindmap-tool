@@ -37,6 +37,6 @@ Gebruiker werkt met beperkte tokens: één fase per sessie, geen frameworks, gee
 
 8. Doorklikken van een tak naar een andere mindmap, met terugknop; koppelen via lijst, kiezen uit overzicht of kopiëren/plakken vanuit het overzicht — GEBOUWD, getest in Chromium (muis, toetsenbord, telefoonbreedte); iPad (touch, klembord) en sync tussen apparaten niet getest.
 
-9. Contextmenu (rechtsklik; vinger vasthouden op iPad) met opmaak en acties — GEBOUWD, getest in Chromium (muis, nagebootste touch); echte iPad niet getest.
+9. Contextmenu (rechtsklik; vinger vasthouden op iPad) met opmaak en acties — KLAAR, getest in Chromium (muis, nagebootste touch); gebruiker bevestigt dat het op de iPad werkt.
 
 Buiten scope: delen/samenwerken. README.md is de gebruikershandleiding: bijwerken bij nieuwe functies. Privé-tool, geen gevoelige informatie.
