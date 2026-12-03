@@ -647,7 +647,7 @@ async function openMap(m, keepTrail) {
   map = m; undo = []; redo = []; sel = m.root.id;
   for (const el of [...els.values(), ...iels.values()]) el.remove();
   els.clear(); iels.clear();
-  store.setLast(m.id);
+  store.setLast(m.id); markOpened(m.id);
   document.body.classList.remove('home');
   selLink = linking = selItem = null;
   if (location.hash !== '#m=' + m.id) history.pushState(null, '', '#m=' + m.id);
@@ -774,7 +774,7 @@ async function setFolder(ids, to) {   // to: nieuw pad, of functie oud pad → n
   drawList();
 }
 // Volgorde en weergave van het overzicht: per apparaat onthouden (localStorage), synct niet mee
-const SORTS = [['recent', 'Laatst gewijzigd'], ['oud', 'Langst niet gewijzigd'], ['az', 'Naam A–Z'], ['za', 'Naam Z–A'], ['groot', 'Meeste takken'], ['deadline', 'Eerstvolgende deadline']];
+const SORTS = [['recent', 'Laatst gewijzigd'], ['geopend', 'Laatst geopend'], ['oud', 'Langst niet gewijzigd'], ['az', 'Naam A–Z'], ['za', 'Naam Z–A'], ['groot', 'Meeste takken'], ['deadline', 'Eerstvolgende deadline']];
 const pref = (k, v) => { try { if (v === undefined) return localStorage.getItem('mm:' + k); localStorage.setItem('mm:' + k, v); } catch {} return null; };
 let sortBy = SORTS.some(x => x[0] === pref('sort')) ? pref('sort') : 'recent', cardView = pref('view') === 'list' ? 'list' : 'tiles';
 const nextDue = n => {   // vroegste deadline van een open Todoist-taak in deze (deel)boom, of null
@@ -782,6 +782,10 @@ const nextDue = n => {   // vroegste deadline van een open Todoist-taak in deze 
   for (const k of n.children) { const e = nextDue(k); if (e && (!d || e < d)) d = e; }
   return d;
 };
+const openTasks = n => (n.task && !n.task.done && !n.task.gone ? 1 : 0) + n.children.reduce((a, k) => a + openTasks(k), 0);
+const opened = (() => { try { return JSON.parse(pref('opened')) || {}; } catch { return {}; } })();   // id → moment van openen op dit apparaat
+const markOpened = id => { opened[id] = Date.now(); pref('opened', JSON.stringify(opened)); };
+let onlyOpen = false;   // filter "met open taken"; bewust niet onthouden, zodat er na herstarten geen mindmaps 'verdwenen' lijken
 async function drawList() {
   const grid = $('pGrid'), q = $('pSearch').value.trim().toLowerCase(), cards = [], all = [];
   for (const it of await store.list()) { const m = await store.load(it.id); if (m) all.push(m); }
@@ -834,9 +838,11 @@ async function drawList() {
   const add = document.createElement('button');
   add.className = 'card new'; add.textContent = '+ Nieuwe mindmap' + (folder ? ` in "${leaf(folder)}"` : ''); add.onclick = newMap;
   if (!picking) cards.push(add);
-  const size = new Map(all.map(m => [m.id, countAll(m.root)])), due = new Map(all.map(m => [m.id, nextDue(m.root)]));
+  const size = new Map(all.map(m => [m.id, countAll(m.root)])), due = new Map(all.map(m => [m.id, nextDue(m.root)])), tasks = new Map(all.map(m => [m.id, openTasks(m.root)]));
+  const now = new Date(), today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   const last = (a, b) => b.updated - a.updated, by = {
     recent: last, oud: (a, b) => a.updated - b.updated,
+    geopend: (a, b) => (opened[b.id] || 0) - (opened[a.id] || 0),   // nooit geopend op dit apparaat: achteraan, op laatste wijziging
     az: (a, b) => a.title.localeCompare(b.title, 'nl'), za: (a, b) => b.title.localeCompare(a.title, 'nl'),
     groot: (a, b) => size.get(b.id) - size.get(a.id),
     deadline: (a, b) => { const x = due.get(a.id) || '~', y = due.get(b.id) || '~'; return x < y ? -1 : x > y ? 1 : 0; },   // zonder deadline achteraan
@@ -844,16 +850,25 @@ async function drawList() {
   all.sort((a, b) => by[sortBy](a, b) || last(a, b));
   grid.classList.toggle('list', cardView === 'list');
   $('pView')?.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === cardView));
+  $('pOpen')?.classList.toggle('on', onlyOpen);
   for (const m of all) {
     const it = m;
     if (q ? !m.title.toLowerCase().includes(q) : folder !== null && (m.folder || '') !== folder) continue;   // zoeken gaat door alle mappen
     if (picking && m.id === map?.id) continue;   // naar zichzelf doorklikken kan niet
-    const card = document.createElement('article'), n = size.get(m.id), d = sortBy === 'deadline' && due.get(m.id);
+    const k = tasks.get(m.id); if (onlyOpen && !k) continue;
+    const card = document.createElement('article'), n = size.get(m.id), d = due.get(m.id), late = !!d && d.slice(0, 10) < today;
     card.className = 'card'; card.tabIndex = 0;
     card.innerHTML = `<div class="thumb">${miniSvg(m)}</div><h3></h3><p></p><label class="fold" title="Verplaatsen naar map">📁<select aria-label="Verplaatsen naar map"></select></label><button class="cp" title="Kopieer koppeling, om in een andere mindmap te plakken">🔗</button><button class="del" title="Verwijderen">✕</button>`;
     if (picking?.target === m.id) card.classList.add('on');
     card.querySelector('h3').textContent = m.title; card.title = m.title;
-    card.querySelector('p').textContent = (d ? `📅 ${fmtDue(d)} · ` : '') + (m.folder && (q || folder === null) ? `📁 ${shown(m.folder)} · ` : '') + `${n} ${n === 1 ? 'tak' : 'takken'} · ${when(m.updated)}`;
+    const meta = card.querySelector('p'), seen = sortBy === 'geopend' && opened[m.id];
+    meta.textContent = (onlyOpen ? `${k} open ${k === 1 ? 'taak' : 'taken'} · ` : '') + (m.folder && (q || folder === null) ? `📁 ${shown(m.folder)} · ` : '')
+      + `${n} ${n === 1 ? 'tak' : 'takken'} · ${seen ? 'geopend ' + when(seen) : when(m.updated)}`;
+    if (d && (late || sortBy === 'deadline')) {   // verlopen deadline altijd tonen, in rood
+      const dl = document.createElement('span'); dl.textContent = '📅 ' + fmtDue(d);
+      if (late) { dl.className = 'late'; dl.title = 'Deadline verlopen'; }
+      meta.prepend(dl, ' · ');
+    }
     const pick = card.querySelector('select');
     pick.append(new Option('Geen map', ''), ...names.map(f => new Option(shown(f), f)), new Option('Nieuwe map…', '\n'));
     pick.value = m.folder || '';
@@ -879,6 +894,7 @@ async function drawList() {
     };
     cards.push(card);
   }
+  if (onlyOpen && !cards.some(c => c.tagName === 'ARTICLE')) cards.push(Object.assign(document.createElement('p'), { className: 'none', textContent: 'Geen mindmaps met open Todoist-taken' + (q ? ' die bij je zoekopdracht passen.' : folder ? ' in deze map.' : '.') }));
   grid.replaceChildren(...cards);
 }
 /* ---------- Importeren: MindMeister-export (FreeMind .mm, los of in een zip) of een eigen back-up (.json) ---------- */
@@ -1036,7 +1052,10 @@ $('pSearch').oninput = drawList;
     b.onclick = () => { cardView = k; pref('view', k); drawList(); };
     seg.append(b);
   }
-  $('pSearch').after(order, seg);
+  const only = document.createElement('button');
+  only.id = 'pOpen'; only.textContent = '☑ Open taken'; only.title = 'Alleen mindmaps met open Todoist-taken';
+  only.onclick = () => { onlyOpen = !onlyOpen; drawList(); };
+  $('pSearch').after(order, seg, only);
 })();
 $('lLook').value = getLook();
 $('lLook').onchange = e => { try { localStorage.setItem('mm:look', e.target.value); } catch {} setLook(e.target.value); };
