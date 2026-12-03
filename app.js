@@ -751,43 +751,79 @@ function miniSvg(m) {
   })(m.root, null, 0);
   return `<svg viewBox="${a - 4} ${b - 4} ${c - a + 8} ${d - b + 8}"><g fill="none" stroke-width="1.5">${lines}</g>${boxes}</svg>`;
 }
-// Mappen: de naam staat in de mindmap zelf (`map.folder`, synct mee). Een map bestaat zolang er een mindmap in zit.
-let folder = null;   // gekozen map in het overzicht: null = alles, '' = zonder map, anders de naam
-async function setFolder(ids, name) {
+// Mappen: het pad staat in de mindmap zelf (`map.folder`, bijv. "Werk/RVO", synct mee). Een map bestaat zolang er een mindmap in zit,
+// ook als dat in een submap is. Een nieuwe, nog lege submap staat alleen in `fresh` (niet bewaard, verdwijnt bij sluiten van de app).
+let folder = null;   // gekozen map in het overzicht: null = alles, '' = zonder map, anders het pad
+const fresh = new Set();
+const EMPTY = f => `Map "${leaf(f)}" is nog leeg. Maak hier een nieuwe mindmap, of zet er een in via 📁 op een kaart. Een lege map verdwijnt weer als je de app sluit.`;
+const up = f => f.slice(0, Math.max(0, f.lastIndexOf('/')));   // bovenliggende map; '' = hoofdniveau
+const leaf = f => f.slice(f.lastIndexOf('/') + 1);
+const shown = f => f.split('/').join(' › ');
+const within = (f, top) => f === top || f.startsWith(top + '/');
+const byPath = (a, b) => { const x = a.split('/'), y = b.split('/'); for (let i = 0; i < x.length && i < y.length; i++) { const c = x[i].localeCompare(y[i], 'nl'); if (c) return c; } return x.length - y.length; };
+const cleanPath = s => s.split('/').map(p => p.trim().slice(0, 40)).filter(Boolean).join('/');
+const askFolder = (text, was) => { const s = prompt(text, was); return s === null ? null : cleanPath(s); };   // null = geannuleerd
+async function setFolder(ids, to) {   // to: nieuw pad, of functie oud pad → nieuw pad
   for (const id of ids) {
     const m = map?.id === id ? map : await store.load(id); if (!m) continue;
+    const name = typeof to === 'function' ? to(m.folder || '') : to;
+    if (name === (m.folder || '')) continue;
     name ? m.folder = name : delete m.folder;
     m.updated = Date.now(); await store.save(m);
   }
   drawList();
 }
-const askFolder = was => (prompt(was ? 'Nieuwe naam voor de map (leeg = map opheffen, de mindmaps blijven bestaan)' : 'Naam van de nieuwe map', was || '') ?? was ?? '').trim().slice(0, 40);
 async function drawList() {
   const grid = $('pGrid'), q = $('pSearch').value.trim().toLowerCase(), cards = [], all = [];
   for (const it of await store.list()) { const m = await store.load(it.id); if (m) all.push(m); }
-  const names = [...new Set(all.map(m => m.folder).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'nl'));
-  if (folder && !names.includes(folder) || folder === '' && !names.length) folder = null;
-  const bar = [], chip = (label, val, n) => {
-    const b = document.createElement('button');
-    b.textContent = `${label} (${n})`; b.className = folder === val ? 'on' : '';
-    b.onclick = () => { folder = val; drawList(); }; bar.push(b);
-  };
+  const dirs = new Set(fresh);
+  for (const m of all) for (let f = m.folder || ''; f; f = up(f)) dirs.add(f);
+  const names = [...dirs].sort(byPath);
+  while (folder && !dirs.has(folder)) folder = up(folder) || null;   // map is leeg geraakt: een niveau omhoog
+  if (folder === '' && !names.length) folder = null;
+  const count = f => all.filter(m => m.folder && within(m.folder, f)).length;
+  if ($('pMsg').textContent.endsWith(' verdwijnt weer als je de app sluit.')) $('pMsg').textContent = folder && !count(folder) ? EMPTY(folder) : '';
+  const bar = [], el = (tag, cls, text) => { const e = document.createElement(tag); e.className = cls; e.textContent = text; bar.push(e); return e; };
+  const chip = (label, val, n, on) => { el('button', on ? 'on' : '', `${label} (${n})`).onclick = () => { folder = val; drawList(); }; };
   if (names.length) {
-    chip('Alle', null, all.length);
-    for (const f of names) chip('📁 ' + f, f, all.filter(m => m.folder === f).length);
+    chip('Alle', null, all.length, folder === null);
+    for (const f of names) if (!f.includes('/')) chip('📁 ' + f, f, count(f), !!folder && within(folder, f));
     const loose = all.filter(m => !m.folder).length;
-    if (loose) chip('Zonder map', '', loose);
-    if (folder) {
-      const b = document.createElement('button');
-      b.textContent = '✎'; b.title = 'Map hernoemen of opheffen';
-      b.onclick = () => { const was = folder, name = askFolder(was); if (name === was) return; folder = name || null; setFolder(all.filter(m => m.folder === was).map(m => m.id), name); };
-      bar.push(b);
+    if (loose) chip('Zonder map', '', loose, folder === '');
+  }
+  if (folder) {   // tweede regel: waar je bent, de submappen, en nieuwe submap / hernoemen
+    el('i', 'br', '');
+    const parts = folder.split('/');
+    parts.forEach((p, i) => {
+      if (i) el('span', 'sep', '›');
+      if (i === parts.length - 1) return el('b', '', p);
+      const path = parts.slice(0, i + 1).join('/');
+      el('button', 'crumb', p).onclick = () => { folder = path; drawList(); };
+    });
+    for (const f of names) if (up(f) === folder) chip('📁 ' + leaf(f), f, count(f), false);
+    if (!picking) {
+      const add = el('button', '', '+ Submap');
+      add.onclick = () => {
+        const name = askFolder(`Naam van de nieuwe submap in "${leaf(folder)}"`, ''); if (!name) return;
+        folder += '/' + name; fresh.add(folder);
+        if (!count(folder)) $('pMsg').textContent = EMPTY(folder);
+        drawList();
+      };
+      const ed = el('button', '', '✎'); ed.title = 'Map hernoemen, verplaatsen of opheffen';
+      ed.onclick = () => {
+        const was = folder, name = askFolder(`Naam van de map. Met / zet je hem in een andere map, bijvoorbeeld Werk/${leaf(was)}. Leeg = map opheffen: de inhoud gaat een niveau omhoog, er verdwijnt geen mindmap.`, was);
+        if (name === null || name === was) return;
+        const base = name || up(was), move = f => within(f, was) ? [base, f.slice(was.length + 1)].filter(Boolean).join('/') : f;
+        for (const f of [...fresh]) if (within(f, was)) { fresh.delete(f); if (move(f)) fresh.add(move(f)); }
+        folder = base || null;
+        setFolder(all.filter(m => m.folder && within(m.folder, was)).map(m => m.id), move);
+      };
     }
   }
   // de pagina zelf kan nog even een oudere versie uit de cache zijn dan dit script: dan de balk hier aanmaken
   ($('pFolders') || $('pMsg').before(Object.assign(document.createElement('nav'), { id: 'pFolders' })) || $('pFolders')).replaceChildren(...bar);
   const add = document.createElement('button');
-  add.className = 'card new'; add.textContent = '+ Nieuwe mindmap' + (folder ? ` in "${folder}"` : ''); add.onclick = newMap;
+  add.className = 'card new'; add.textContent = '+ Nieuwe mindmap' + (folder ? ` in "${leaf(folder)}"` : ''); add.onclick = newMap;
   if (!picking) cards.push(add);
   for (const m of all) {
     const it = m;
@@ -798,11 +834,15 @@ async function drawList() {
     card.innerHTML = `<div class="thumb">${miniSvg(m)}</div><h3></h3><p></p><label class="fold" title="Verplaatsen naar map">📁<select aria-label="Verplaatsen naar map"></select></label><button class="cp" title="Kopieer koppeling, om in een andere mindmap te plakken">🔗</button><button class="del" title="Verwijderen">✕</button>`;
     if (picking?.target === m.id) card.classList.add('on');
     card.querySelector('h3').textContent = m.title; card.title = m.title;
-    card.querySelector('p').textContent = (m.folder && (q || folder === null) ? `📁 ${m.folder} · ` : '') + `${n} ${n === 1 ? 'tak' : 'takken'} · ${when(m.updated)}`;
+    card.querySelector('p').textContent = (m.folder && (q || folder === null) ? `📁 ${shown(m.folder)} · ` : '') + `${n} ${n === 1 ? 'tak' : 'takken'} · ${when(m.updated)}`;
     const pick = card.querySelector('select');
-    pick.append(new Option('Geen map', ''), ...names.map(f => new Option(f, f)), new Option('Nieuwe map…', '\n'));
+    pick.append(new Option('Geen map', ''), ...names.map(f => new Option(shown(f), f)), new Option('Nieuwe map…', '\n'));
     pick.value = m.folder || '';
-    pick.onchange = () => { const name = pick.value === '\n' ? askFolder() : pick.value; if (name === (m.folder || '')) return drawList(); setFolder([m.id], name); };
+    pick.onchange = () => {
+      const name = pick.value === '\n' ? askFolder('Naam van de nieuwe map. Met / maak je een submap, bijvoorbeeld Werk/Project', folder ? folder + '/' : '') : pick.value;
+      if (name === null || name === (m.folder || '')) return drawList();
+      setFolder([m.id], name);
+    };
     const go = async () => openMap(await store.load(it.id) || m), del = card.querySelector('.del');
     const choose = () => picking ? endPick(m.id) : go();
     card.onclick = e => { if (picking || !e.target.closest('.del,.fold,.cp')) choose(); };
@@ -1172,9 +1212,9 @@ const format = (() => {
     all.sort((a, b) => a.title.localeCompare(b.title, 'nl'));
     const groups = new Map(), opts = [new Option('Geen', '')];
     for (const m of all) { const f = m.folder || ''; if (!groups.has(f)) groups.set(f, []); groups.get(f).push(new Option(m.title.slice(0, 60), m.id)); }
-    const names = [...groups.keys()].sort((a, b) => !a - !b || a.localeCompare(b, 'nl'));   // "Zonder map" achteraan
+    const names = [...groups.keys()].sort((a, b) => !a - !b || byPath(a, b));   // "Zonder map" achteraan
     if (names.length === 1 && !names[0]) opts.push(...groups.get(''));
-    else for (const f of names) { const og = document.createElement('optgroup'); og.label = f ? '📁 ' + f : 'Zonder map'; og.append(...groups.get(f)); opts.push(og); }
+    else for (const f of names) { const og = document.createElement('optgroup'); og.label = f ? '📁 ' + shown(f) : 'Zonder map'; og.append(...groups.get(f)); opts.push(og); }
     if (n.map && !all.some(m => m.id === n.map)) opts.push(new Option('(staat niet op dit apparaat)', n.map));
     opts.push(new Option('+ Nieuwe mindmap "' + (n.text.trim() || FRESH).replace(/\s+/g, ' ').slice(0, 40) + '"', '\n'));
     pick.replaceChildren(...opts); pick.value = n.map || '';

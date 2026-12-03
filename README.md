@@ -24,12 +24,14 @@ De app start in het overzicht "Mijn mindmaps". Elke mindmap staat er als kaart m
 | Zoeken op titel | Zoekveld rechtsboven |
 | Hele naam van een mindmap lezen | Houd de muis even stil op de kaart |
 | Mindmap verwijderen | ✕ op de kaart, daarna "Zeker?" |
-| Mindmap in een map zetten | 📁 op de kaart, kies een map of "Nieuwe map…" |
+| Mindmap in een map zetten | 📁 op de kaart, kies een map of "Nieuwe map…". Typ `Werk/RVO` om meteen een submap te maken; bekijk je al een map, dan staat die naam al ingevuld |
 | Eén map bekijken | Knoppen boven de kaarten: "Alle", per map, "Zonder map" |
-| Map hernoemen of opheffen | Kies de map, daarna ✎. Een lege naam heft de map op; de mindmaps blijven bestaan |
+| Submap openen | In een map staan op de tweede regel de submappen. Het pad ervoor (bijvoorbeeld Werk › RVO) brengt je terug naar een hoger niveau |
+| Submap maken | Open de map, daarna "+ Submap". Zet er dan een mindmap in of maak er een nieuwe |
+| Map hernoemen, verplaatsen of opheffen | Open de map, daarna ✎. Andere naam = hernoemen. Met / verplaats je hem, met alle submappen: `Archief/RVO` zet RVO in Archief. Een lege naam heft de map op: de inhoud gaat een niveau omhoog, er verdwijnt geen mindmap |
 | Terug naar het overzicht | ⌂ linksboven in een mindmap, of de terug-knop van de browser |
 
-Een map bestaat zolang er minstens één mindmap in zit; mappen in mappen kan niet. Een nieuwe of geïmporteerde mindmap komt in de map die je op dat moment bekijkt. Zoeken gaat altijd door alle mappen. De indeling synchroniseert mee naar je andere apparaten.
+Een map bestaat zolang er minstens één mindmap in zit, ook als die in een submap staat. Een nieuwe submap zonder inhoud verdwijnt weer als je de app sluit. In een map zie je alleen de mindmaps die direct in die map staan; "Alle" toont alles. Een nieuwe of geïmporteerde mindmap komt in de map die je op dat moment bekijkt. Zoeken gaat altijd door alle mappen. Het teken / kan daardoor niet meer in de naam van een map: een bestaande map als "Plan/Do" wordt map "Plan" met submap "Do". De indeling synchroniseert mee naar je andere apparaten.
 
 Elke mindmap heeft een eigen adres. Je kunt er een bladwijzer van maken.
 
