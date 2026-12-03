@@ -773,6 +773,15 @@ async function setFolder(ids, to) {   // to: nieuw pad, of functie oud pad → n
   }
   drawList();
 }
+// Volgorde en weergave van het overzicht: per apparaat onthouden (localStorage), synct niet mee
+const SORTS = [['recent', 'Laatst gewijzigd'], ['oud', 'Langst niet gewijzigd'], ['az', 'Naam A–Z'], ['za', 'Naam Z–A'], ['groot', 'Meeste takken'], ['deadline', 'Eerstvolgende deadline']];
+const pref = (k, v) => { try { if (v === undefined) return localStorage.getItem('mm:' + k); localStorage.setItem('mm:' + k, v); } catch {} return null; };
+let sortBy = SORTS.some(x => x[0] === pref('sort')) ? pref('sort') : 'recent', cardView = pref('view') === 'list' ? 'list' : 'tiles';
+const nextDue = n => {   // vroegste deadline van een open Todoist-taak in deze (deel)boom, of null
+  let d = n.task?.due && !n.task.done && !n.task.gone ? n.task.due : null;
+  for (const k of n.children) { const e = nextDue(k); if (e && (!d || e < d)) d = e; }
+  return d;
+};
 async function drawList() {
   const grid = $('pGrid'), q = $('pSearch').value.trim().toLowerCase(), cards = [], all = [];
   for (const it of await store.list()) { const m = await store.load(it.id); if (m) all.push(m); }
@@ -825,16 +834,26 @@ async function drawList() {
   const add = document.createElement('button');
   add.className = 'card new'; add.textContent = '+ Nieuwe mindmap' + (folder ? ` in "${leaf(folder)}"` : ''); add.onclick = newMap;
   if (!picking) cards.push(add);
+  const size = new Map(all.map(m => [m.id, countAll(m.root)])), due = new Map(all.map(m => [m.id, nextDue(m.root)]));
+  const last = (a, b) => b.updated - a.updated, by = {
+    recent: last, oud: (a, b) => a.updated - b.updated,
+    az: (a, b) => a.title.localeCompare(b.title, 'nl'), za: (a, b) => b.title.localeCompare(a.title, 'nl'),
+    groot: (a, b) => size.get(b.id) - size.get(a.id),
+    deadline: (a, b) => { const x = due.get(a.id) || '~', y = due.get(b.id) || '~'; return x < y ? -1 : x > y ? 1 : 0; },   // zonder deadline achteraan
+  };
+  all.sort((a, b) => by[sortBy](a, b) || last(a, b));
+  grid.classList.toggle('list', cardView === 'list');
+  $('pView')?.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === cardView));
   for (const m of all) {
     const it = m;
     if (q ? !m.title.toLowerCase().includes(q) : folder !== null && (m.folder || '') !== folder) continue;   // zoeken gaat door alle mappen
     if (picking && m.id === map?.id) continue;   // naar zichzelf doorklikken kan niet
-    const card = document.createElement('article'), n = countAll(m.root);
+    const card = document.createElement('article'), n = size.get(m.id), d = sortBy === 'deadline' && due.get(m.id);
     card.className = 'card'; card.tabIndex = 0;
     card.innerHTML = `<div class="thumb">${miniSvg(m)}</div><h3></h3><p></p><label class="fold" title="Verplaatsen naar map">📁<select aria-label="Verplaatsen naar map"></select></label><button class="cp" title="Kopieer koppeling, om in een andere mindmap te plakken">🔗</button><button class="del" title="Verwijderen">✕</button>`;
     if (picking?.target === m.id) card.classList.add('on');
     card.querySelector('h3').textContent = m.title; card.title = m.title;
-    card.querySelector('p').textContent = (m.folder && (q || folder === null) ? `📁 ${shown(m.folder)} · ` : '') + `${n} ${n === 1 ? 'tak' : 'takken'} · ${when(m.updated)}`;
+    card.querySelector('p').textContent = (d ? `📅 ${fmtDue(d)} · ` : '') + (m.folder && (q || folder === null) ? `📁 ${shown(m.folder)} · ` : '') + `${n} ${n === 1 ? 'tak' : 'takken'} · ${when(m.updated)}`;
     const pick = card.querySelector('select');
     pick.append(new Option('Geen map', ''), ...names.map(f => new Option(shown(f), f)), new Option('Nieuwe map…', '\n'));
     pick.value = m.folder || '';
@@ -1005,6 +1024,20 @@ addEventListener('popstate', route);
 $('bHome').onclick = showPortal;
 $('pAcct').onclick = () => openDrawer();
 $('pSearch').oninput = drawList;
+(() => {   // volgorde en tegels/lijst; hier opgebouwd zodat een oudere index.html uit de cache ze ook krijgt
+  const order = document.createElement('select'), seg = document.createElement('span');
+  order.id = 'pSort'; order.title = 'Volgorde'; order.setAttribute('aria-label', 'Volgorde');
+  order.append(...SORTS.map(([k, label]) => new Option(label, k))); order.value = sortBy;
+  order.onchange = () => { sortBy = order.value; pref('sort', sortBy); drawList(); };
+  seg.id = 'pView';
+  for (const [k, icon, label] of [['tiles', '▦', 'Tegels'], ['list', '☰', 'Lijst']]) {
+    const b = document.createElement('button');
+    b.textContent = icon; b.title = label; b.setAttribute('aria-label', label); b.dataset.v = k;
+    b.onclick = () => { cardView = k; pref('view', k); drawList(); };
+    seg.append(b);
+  }
+  $('pSearch').after(order, seg);
+})();
 $('lLook').value = getLook();
 $('lLook').onchange = e => { try { localStorage.setItem('mm:look', e.target.value); } catch {} setLook(e.target.value); };
 

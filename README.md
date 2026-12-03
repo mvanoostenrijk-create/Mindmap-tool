@@ -22,6 +22,8 @@ De app start in het overzicht "Mijn mindmaps". Elke mindmap staat er als kaart m
 | Mindmap openen | Klik of tik op de kaart |
 | Nieuwe mindmap | Kaart "+ Nieuwe mindmap" |
 | Zoeken op titel | Zoekveld rechtsboven |
+| Volgorde kiezen | Keuzelijst naast het zoekveld: laatst gewijzigd (standaard), langst niet gewijzigd, naam A–Z of Z–A, meeste takken, of eerstvolgende deadline. Bij die laatste staan mindmaps met de vroegste open Todoist-deadline bovenaan, met de datum op de kaart (📅); mindmaps zonder open deadline komen daarna |
+| Tegels of lijst | ▦ toont kaarten met een miniatuur, ☰ een compacte lijst met één regel per mindmap |
 | Hele naam van een mindmap lezen | Houd de muis even stil op de kaart |
 | Mindmap verwijderen | ✕ op de kaart, daarna "Zeker?" |
 | Mindmap in een map zetten | 📁 op de kaart, kies een map of "Nieuwe map…". Typ `Werk/RVO` om meteen een submap te maken; bekijk je al een map, dan staat die naam al ingevuld |
@@ -32,6 +34,8 @@ De app start in het overzicht "Mijn mindmaps". Elke mindmap staat er als kaart m
 | Terug naar het overzicht | ⌂ linksboven in een mindmap, of de terug-knop van de browser |
 
 Een map bestaat zolang er minstens één mindmap in zit, ook als die in een submap staat. Een nieuwe submap zonder inhoud verdwijnt weer als je de app sluit. In een map zie je alleen de mindmaps die direct in die map staan; "Alle" toont alles. Een nieuwe of geïmporteerde mindmap komt in de map die je op dat moment bekijkt. Zoeken gaat altijd door alle mappen. Het teken / kan daardoor niet meer in de naam van een map: een bestaande map als "Plan/Do" wordt map "Plan" met submap "Do". De indeling synchroniseert mee naar je andere apparaten.
+
+Volgorde en weergave onthoudt de app per apparaat, zodat je bijvoorbeeld op de iPad tegels en op de laptop een lijst kunt gebruiken.
 
 Elke mindmap heeft een eigen adres. Je kunt er een bladwijzer van maken.
 

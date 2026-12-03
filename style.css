@@ -156,6 +156,23 @@ body.home .mapOnly { display: none !important; }
 #pSearch { width: min(240px, 100%); }
 #pAcct { padding-right: 22px; }
 #pGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
+#pSort { width: auto; flex: none; }
+#pView { display: inline-flex; }
+#pView button { min-width: 40px; padding: 8px; }
+#pView button:first-child { border-radius: 8px 0 0 8px; }
+#pView button:last-child { border-radius: 0 8px 8px 0; margin-left: -1px; }
+#pView button.on { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+#pGrid.list { grid-template-columns: 1fr; gap: 6px; }
+#pGrid.list .card { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto auto auto; column-gap: 10px; align-items: center;
+  min-height: 0; padding: 6px 8px; border-radius: 10px; }
+#pGrid.list .card.new { display: block; padding: 12px; text-align: left; }
+#pGrid.list .thumb { grid-row: 1 / 3; height: 44px; padding: 3px; border-radius: 6px; }
+#pGrid.list .card h3 { grid-column: 2; margin: 0; padding-right: 0; }
+#pGrid.list .card p { grid-column: 2; padding-right: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#pGrid.list .card .cp, #pGrid.list .card .fold, #pGrid.list .card .del { position: relative; inset: auto; grid-row: 1 / 3; }
+#pGrid.list .card .cp { grid-column: 3; }
+#pGrid.list .card .fold { grid-column: 4; }
+#pGrid.list .card .del { grid-column: 5; }
 .card { position: relative; min-height: 196px; padding: 12px; border-radius: 14px; text-align: left; cursor: pointer;
   background: var(--surface); border: 1px solid var(--line); }
 .card:hover, .card:focus-visible { border-color: var(--accent); outline: none; }
