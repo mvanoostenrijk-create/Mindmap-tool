@@ -42,9 +42,9 @@ Gebruiker werkt met beperkte tokens: één fase per sessie, geen frameworks, gee
 
 10. Prioriteit 1 t/m 9 als gekleurd rondje (opmaakvenster en contextmenu) — KLAAR, getest in Chromium; gebruiker ziet het live. Import van prioriteiten uit een echte MindMeister-export niet getest.
 
-11. Submappen in het overzicht (pad in `map.folder`, + Submap, ✎ hernoemt/verplaatst/heft op) — GEBOUWD, getest in Chromium; iPad niet getest.
+11. Submappen in het overzicht (pad in `map.folder`, + Submap, ✎ hernoemt/verplaatst/heft op) — KLAAR, getest in Chromium; gebruiker bevestigt dat het op de iPad werkt.
 
-12. Volgorde kiezen (incl. laatst geopend), tegels/lijst, filter open taken en verlopen deadlines in rood in het overzicht — GEBOUWD, getest in Chromium (laptop- en telefoonbreedte); iPad niet getest.
+12. Volgorde kiezen (incl. laatst geopend), tegels/lijst, filter open taken en verlopen deadlines in rood in het overzicht — KLAAR, getest in Chromium (laptop- en telefoonbreedte); gebruiker bevestigt dat het op de iPad werkt.
 
 Publicatie: `sw.js` haalt online op met `cache: 'no-cache'` (vraagt altijd na bij de server), zodat een update na opnieuw openen meteen zichtbaar is in plaats van pas na de 10 min cache van GitHub Pages; de CDN van GitHub kan nog kort de oude versie geven. Een oude Pages-run (b07792d, 2 dec) hangt in de wachtrij en is niet te annuleren.
 
