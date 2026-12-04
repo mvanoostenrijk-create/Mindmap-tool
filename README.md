@@ -165,6 +165,17 @@ Claude kan takken toevoegen, hernoemen, verplaatsen, verwijderen en van een noti
 
 Bij elke vraag gaat de volledige tekst van de mindmap, inclusief notities, naar Anthropic. Een grote mindmap kost daardoor meer per vraag.
 
+## Claude in je project (zonder API-sleutel)
+
+Claude in je claude.ai-project kan je mindmaps ook lezen en vullen, net als je Todoist of agenda. Dat loopt via de Supabase-connector naar de database waar de app al mee synchroniseert; er komt geen nieuwe opslagplek bij. Vraag bijvoorbeeld "zet de actiepunten uit dit verslag in mijn mindmap Team ASK" of "wat staat er open in OKR Planning?".
+
+- Claude kan takken toevoegen (met notitie), hernoemen, verplaatsen en verwijderen, en een nieuwe mindmap in een map aanmaken.
+- De app neemt de wijziging over bij de volgende synchronisatie: bij openen, bij terugkeren naar de app of binnen een minuut.
+- Elke wijziging bewaart eerst de vorige versie (laatste 20 per mindmap). Vraag Claude "zet mijn mindmap terug" om de laatste wijziging ongedaan te maken. Ctrl+Z in de app werkt hier niet voor.
+- Werk je op hetzelfde moment in die mindmap, dan wint je eigen nieuwere wijziging en verdwijnt die van Claude. Laat Claude het dan opnieuw doen.
+
+**Eenmalig:** het laatste deel van `supabase.sql` ("Claude") uitvoeren in Supabase. Dat kan Claude zelf, na jouw akkoord.
+
 ## Thema
 
 In hetzelfde venster stel je het thema van de hele mindmap in. Het thema hoort bij de mindmap en gaat mee naar je andere apparaten.
