@@ -145,7 +145,7 @@ textarea { resize: vertical; }
   background: var(--surface); border-top: 1px solid var(--line); }
 #peekLink, #peekUrls a { color: var(--accent); white-space: nowrap; }
 #peekUrls { display: contents; }
-.txt .url { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px; }
+.txt .url { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px; cursor: pointer; }
 #peekNote { white-space: pre-wrap; max-height: 4em; overflow-y: auto; }
 
 /* Overzicht */

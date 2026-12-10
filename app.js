@@ -78,20 +78,20 @@ function prioChip(p, on, fn) {
 const pre = n => (n.icon ? n.icon + ' ' : '') + (n.task ? (n.task.gone ? '⚠ ' : n.task.done ? '☑ ' : '☐ ') : '');
 const post = n => (n.note ? ' 🗒' : '') + (n.link ? ' 🔗' : '') + (n.map ? ' 🗺' : '') + (n.files?.length ? ' 📎' : '');
 // Webadressen in de tekst van een tak werken als link: onderstreept in de tak, onderin beeld en in het contextmenu
-const URL_RE = /\b(?:https?:\/\/|www\.)[^\s<>"']+/gi;
+const URL_RE = /(?:\bhttps?:\/\/|\bwww\.|(?<![@\w.\/-])(?=[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:nl|com|org|net|eu|be|de|io|ai|app|dev|gov|info)\b))[^\s<>"']+/gi;   // ook kale domeinen als rvo.nl, niet in e-mailadressen
 const urlHits = s => [...(s || '').matchAll(URL_RE)].map(m => {   // [positie, getoonde tekst, adres]; leestekens aan het eind horen er niet bij
   let raw = m[0].replace(/[.,;:!?'"]+$/, '');
   while (raw.endsWith(')') && raw.split(')').length > raw.split('(').length) raw = raw.slice(0, -1).replace(/[.,;:!?'"]+$/, '');   // haakje van de zin, niet van het adres
-  return [m.index, raw, /^www\./i.test(raw) ? 'https://' + raw : raw];
+  return [m.index, raw, /^https?:\/\//i.test(raw) ? raw : 'https://' + raw];
 });
 const linksOf = n => [...new Set([n.link, ...urlHits(n.text).map(h => h[2])].filter(Boolean))];
 const shortUrl = u => u.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '').slice(0, 40);
 function showText(t, s) {   // tekst van een tak, met webadressen als onderstreepte span
   const parts = []; let at = 0;
-  for (const [i, raw] of urlHits(s)) {
+  for (const [i, raw, href] of urlHits(s)) {
     if (i > at) parts.push(s.slice(at, i));
-    parts.push(Object.assign(document.createElement('span'), { className: 'url', textContent: raw }));
-    at = i + raw.length;
+    const u = Object.assign(document.createElement('span'), { className: 'url', textContent: raw, title: 'Tik om te openen' }); u.dataset.href = href;
+    parts.push(u); at = i + raw.length;
   }
   if (at < s.length) parts.push(s.slice(at));
   t.replaceChildren(...parts); t.shown = s;
@@ -434,6 +434,14 @@ function moveNode(id, targetId, mode, side) {
 const pts = new Map();
 let g = null, lastTap = { id: null, t: 0 };
 
+function tappedLink(e, nodeEl, n) {   // adres onder de vinger/muis, of n.link als je op de iconen achter de tekst tikt (🔗 staat in ::after)
+  const u = e.target.closest('.url'); if (u) return u.dataset.href;
+  const txt = e.target.closest('.txt'); if (!n?.link || !txt) return null;
+  const r = document.createRange(); r.selectNodeContents(txt);
+  const rects = [...r.getClientRects()].filter(q => q.width), last = rects.at(-1);
+  if (!last) return n.link;   // geen tekst: alles is icoon
+  return e.clientY > last.bottom + 2 || e.clientX > last.right + 2 && e.clientY >= last.top - 4 ? n.link : null;
+}
 canvas.addEventListener('pointerdown', e => {
   if (e.pointerType === 'mouse' && e.button !== 0) return;
   const nodeEl = e.target.closest('.node'), itemEl = e.target.closest('.item');
@@ -463,7 +471,7 @@ canvas.addEventListener('pointerdown', e => {
     g = { type: e.target.closest('.grip') ? 'size' : 'item', it, x0: e.clientX, y0: e.clientY, w0: it.w, h0: it.h, moved: false, drop, multi,
       group: picks().map(item).map(o => ({ o, x: o.x, y: o.y })) };
   } else if (!id && multi) { g = { type: 'box', x0: e.clientX, y0: e.clientY, moved: false }; }
-  else if (id) { select(id); g = { type: 'node', id, x0: e.clientX, y0: e.clientY, moved: false }; }
+  else if (id) { select(id); g = { type: 'node', id, x0: e.clientX, y0: e.clientY, moved: false, url: tappedLink(e, nodeEl, info.get(id)?.node) }; }
   else g = { type: 'pan', x0: e.clientX, y0: e.clientY, vx: view.x, vy: view.y, moved: false };
   if (e.pointerType !== 'mouse' && (g.type === 'node' || g.type === 'item')) {   // vinger (of pen) stil vasthouden = contextmenu
     const h = g; h.timer = setTimeout(() => { if (g === h && !h.moved) { h.held = true; ctx.open(h.x0, h.y0, true); } }, 500);
@@ -564,6 +572,7 @@ function pointerEnd(e, cancelled) {
   if (cancelled) return;
   if (was.type === 'pan') { if (!was.moved) select(null); return; }
   if (was.moved) { if (was.drop) moveNode(was.id, was.drop.id, was.drop.mode, was.drop.side); return; }
+  if (was.url) { lastTap.id = null; window.open(was.url, '_blank', 'noopener'); return; }   // tik op een adres of op 🔗: meteen openen
   const now = Date.now();
   if (lastTap.id === was.id && now - lastTap.t < 400) { lastTap.id = null; startEdit(was.id, false); }
   else lastTap = { id: was.id, t: now };
