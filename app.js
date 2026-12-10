@@ -77,6 +77,25 @@ function prioChip(p, on, fn) {
 }
 const pre = n => (n.icon ? n.icon + ' ' : '') + (n.task ? (n.task.gone ? '⚠ ' : n.task.done ? '☑ ' : '☐ ') : '');
 const post = n => (n.note ? ' 🗒' : '') + (n.link ? ' 🔗' : '') + (n.map ? ' 🗺' : '') + (n.files?.length ? ' 📎' : '');
+// Webadressen in de tekst van een tak werken als link: onderstreept in de tak, onderin beeld en in het contextmenu
+const URL_RE = /\b(?:https?:\/\/|www\.)[^\s<>"']+/gi;
+const urlHits = s => [...(s || '').matchAll(URL_RE)].map(m => {   // [positie, getoonde tekst, adres]; leestekens aan het eind horen er niet bij
+  let raw = m[0].replace(/[.,;:!?'"]+$/, '');
+  while (raw.endsWith(')') && raw.split(')').length > raw.split('(').length) raw = raw.slice(0, -1).replace(/[.,;:!?'"]+$/, '');   // haakje van de zin, niet van het adres
+  return [m.index, raw, /^www\./i.test(raw) ? 'https://' + raw : raw];
+});
+const linksOf = n => [...new Set([n.link, ...urlHits(n.text).map(h => h[2])].filter(Boolean))];
+const shortUrl = u => u.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '').slice(0, 40);
+function showText(t, s) {   // tekst van een tak, met webadressen als onderstreepte span
+  const parts = []; let at = 0;
+  for (const [i, raw] of urlHits(s)) {
+    if (i > at) parts.push(s.slice(at, i));
+    parts.push(Object.assign(document.createElement('span'), { className: 'url', textContent: raw }));
+    at = i + raw.length;
+  }
+  if (at < s.length) parts.push(s.slice(at));
+  t.replaceChildren(...parts); t.shown = s;
+}
 const setLook = v => { v && v !== 'auto' ? document.documentElement.dataset.theme = v : delete document.documentElement.dataset.theme; };
 const getLook = () => { try { return localStorage.getItem('mm:look') || 'auto'; } catch { return 'auto'; } };
 setLook(getLook());
@@ -184,7 +203,7 @@ function render() {
       const k = Math.min(1, 140 / n.img.w); im.width = Math.round(n.img.w * k); im.height = Math.round(n.img.h * k);   // vaste maat: indeling klopt meteen
       im.title = n.img.by || '';
     } else if (im) im.remove();
-    if (id !== editing && txt.textContent !== n.text) txt.textContent = n.text;
+    if (id !== editing && (txt.shown !== n.text || txt.textContent !== n.text)) showText(txt, n.text);
     tog.hidden = !i.depth || !n.children.length;
     tog.textContent = n.collapsed ? countAll(n) : '−';
     tog.title = n.collapsed ? 'Uitklappen' : 'Inklappen';
@@ -277,7 +296,8 @@ function ui() {
   if (selItem) $('tEdit').disabled = false;
   const n = i && i.node;
   const cl = !linking && clip.get(), paste = cl && cl.id !== map.id && (store.title(cl.id) || cl.title);
-  $('peek').hidden = !(linking || paste || hint || n && (n.note || n.link || n.map || n.files?.length));
+  const urls = !linking && n ? linksOf(n) : [];
+  $('peek').hidden = !(linking || paste || hint || urls.length || n && (n.note || n.map || n.files?.length));
   $('peekPaste').hidden = $('peekDrop').hidden = !paste;
   if (paste) $('peekPaste').textContent = '🗺 Plak koppeling naar "' + paste.slice(0, 30) + '"';
   const to = !linking && n?.map, toTitle = to && store.title(to), pm = $('peekMap');
@@ -291,9 +311,11 @@ function ui() {
     b.onclick = async () => { if (!await files.open(f)) $('peekNote').textContent = 'Bijlage openen lukt niet. Ben je ingelogd en online?'; };
     return b;
   }));
-  $('peekLink').hidden = !!linking || !(n && n.link);
+  $('peekLink').hidden = !urls.length;
   $('peekNote').textContent = linking ? 'Tik op de tak of het element waarmee je wilt verbinden. Esc of een tik op de achtergrond annuleert.' : hint || n && n.note || '';
-  if (n && n.link) { $('peekLink').href = n.link; $('peekLink').textContent = '🔗 ' + n.link.replace(/^https?:\/\//, '').slice(0, 40); }
+  if (urls.length) { $('peekLink').href = urls[0]; $('peekLink').textContent = '🔗 ' + shortUrl(urls[0]); }
+  ($('peekUrls') || $('peekLink').after(Object.assign(document.createElement('span'), { id: 'peekUrls' })) || $('peekUrls'))
+    .replaceChildren(...urls.slice(1, 4).map(u => Object.assign(document.createElement('a'), { href: u, target: '_blank', rel: 'noopener', textContent: '🔗 ' + shortUrl(u) })));
   $('tSib').disabled = $('tDel').disabled = !i || !i.parent;
   if (selLink || selItem) $('tDel').disabled = false;
   const si = item(selItem);
@@ -354,7 +376,7 @@ function commitEdit(cancel) {
     t.contentEditable = 'false'; t.blur();
     if (v !== n.text) { snap(); n.text = v; touch(); }
     if (!n.text && n.kind === 'text') { map.items = map.items.filter(i => i !== n); touch(); }   // lege losse tekst is onzichtbaar: weg ermee
-    t.textContent = n.text;
+    if (info.has(id)) showText(t, n.text); else t.textContent = n.text;
   }
   render();
 }
@@ -1317,6 +1339,8 @@ const ctx = (() => {
         b.classList.toggle('on', (n.icon || '') === ic); return b;
       })));
       parts.push(div('chips', PRIO.map((_, k) => prioChip(k + 1, n.prio === k + 1, () => { change(() => { if (n.prio === k + 1) delete n.prio; else n.prio = k + 1; }); draw(); }))));
+      const urls = linksOf(n).slice(0, 4);
+      if (urls.length) parts.push(div('list urls', urls.map(u => btn('🔗 Open ' + shortUrl(u), () => { close(); window.open(u, '_blank', 'noopener'); }, u))));
       parts.push(div('list', PARTS.map(([t, at]) => btn(t, () => { close(); format.open(at); }))));
       parts.push(div('list', tools(['tChild', 'tSib', 'tEdit', 'tFold', 'tLink', 'tTask', 'tDel'])));
     } else if (it) {

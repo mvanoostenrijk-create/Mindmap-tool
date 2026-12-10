@@ -73,7 +73,7 @@ Selecteer een tak en klik op "Opmaak". Sneller: klik met de rechtermuisknop op d
 - **Prioriteit:** een gekleurd rondje met een cijfer vóór de tekst, van 1 (rood, meest dringend) via oranje, geel en groen naar 9 (blauw, minst dringend). Te combineren met een icoon. In de tekstexport staat het als ① t/m ⑨, en Claude ziet de prioriteit ook.
 - **Afbeelding:** kies een eigen bestand of zoek een stockfoto. De afbeelding wordt verkleind tot een miniatuur en in de mindmap zelf bewaard; het origineel niet.
 - **Notitie:** extra toelichting. De tak krijgt een 🗒 en de notitie verschijnt onderin beeld als je de tak selecteert.
-- **Link:** een webadres. De tak krijgt een 🔗 en de link verschijnt onderin beeld als je de tak selecteert.
+- **Link:** een webadres. De tak krijgt een 🔗 en de link verschijnt onderin beeld als je de tak selecteert. Een webadres dat je gewoon in de tekst van een tak typt of plakt (beginnend met http://, https:// of www.) werkt ook: het wordt onderstreept, verschijnt onderin beeld als je de tak selecteert en staat in het contextmenu (rechtsklik, of vinger vasthouden) als "🔗 Open …". Staan er meer adressen in een tak, dan zie je ze allemaal.
 - **Doorklikken naar mindmap:** koppel de tak aan een andere mindmap. Zie hieronder.
 - **Voorbeeld van de link:** de knop onder het linkveld maakt een schermafbeelding van de website en zet die als miniatuur in de tak. Het webadres gaat daarvoor naar de externe dienst Microlink; dat gebeurt alleen als je op de knop klikt. De gratis dienst heeft een daglimiet, en pagina's achter een login geven hooguit het inlogscherm.
 
