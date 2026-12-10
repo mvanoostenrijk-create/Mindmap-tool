@@ -808,9 +808,69 @@ const openTasks = n => (n.task && !n.task.done && !n.task.gone ? 1 : 0) + n.chil
 const opened = (() => { try { return JSON.parse(pref('opened')) || {}; } catch { return {}; } })();   // id → moment van openen op dit apparaat
 const markOpened = id => { opened[id] = Date.now(); pref('opened', JSON.stringify(opened)); };
 let onlyOpen = false;   // filter "met open taken"; bewust niet onthouden, zodat er na herstarten geen mindmaps 'verdwenen' lijken
+// Zoeken: in titels én in de inhoud (tekst, notitie, link, bijlagen van takken; tekst van whiteboard-elementen).
+// Hoofdletters en accenten tellen niet; meerdere woorden moeten allemaal in dezelfde tak staan.
+const fold = s => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+function marked(s, terms, around) {   // fragmenten met <mark>; around: knip lange tekst rond de eerste treffer
+  let f = '', at = [];
+  for (let i = 0; i < s.length; i++) for (const c of fold(s[i])) { f += c; at.push(i); }
+  const hits = [];
+  for (const t of terms) for (let i = f.indexOf(t); i >= 0; i = f.indexOf(t, i + 1)) hits.push([at[i], at[i + t.length - 1] + 1]);
+  hits.sort((a, b) => a[0] - b[0]);
+  let from = 0, to = s.length;
+  if (around && s.length > around) { from = Math.max(0, (hits[0]?.[0] || 0) - 30); to = Math.min(s.length, from + around); }
+  const out = from ? ['…'] : []; let pos = from;
+  for (const [a, b] of hits) {
+    if (b <= pos || a >= to) continue;
+    if (a > pos) out.push(s.slice(pos, a));
+    out.push(Object.assign(document.createElement('mark'), { textContent: s.slice(Math.max(a, pos), Math.min(b, to)) }));
+    pos = Math.min(b, to);
+  }
+  if (pos < to) out.push(s.slice(pos, to));
+  if (to < s.length) out.push('…');
+  return out;
+}
+function searchMap(m, terms) {   // [{id, n, path, fields: [[label, tekst]], item?}] voor alle takken en elementen waar alle woorden in staan
+  const out = [], has = s => terms.some(t => fold(s).includes(t));
+  const test = (id, n, path, fields, item) => {
+    const all = fold(fields.map(f => f[1]).join('\n'));
+    if (terms.every(t => all.includes(t))) out.push({ id, n, path, fields: fields.filter(f => f[1] && has(f[1])), item });
+  };
+  (function walk(n, path) {
+    const fields = [['', path.length ? n.text : ''], ['🗒', n.note], ['🔗', n.link], ...(n.files || []).map(f => ['📎', f.name])];   // tekst van het midden = titel, staat al bij de mindmaps
+    test(n.id, n, path, fields.filter(f => f[1]));
+    for (const k of n.children) walk(k, [...path, n.text]);
+  })(m.root, []);
+  for (const it of m.items || []) if (it.text) test(it.id, it, ['Whiteboard'], [['', it.text]], true);
+  return out;
+}
+const hitsOpen = new Set();   // mindmaps waarvan alle treffers getoond worden
+let drawRun = 0, lastQ = '';
+async function goToHit(mapId, id) {   // mindmap openen, ingeklapte takken erboven uitklappen, tak selecteren en in beeld zetten
+  commitEdit(); flush();
+  const m = map?.id === mapId ? map : await store.load(mapId); if (!m) return;
+  openMap(m);
+  if (map.items?.some(i => i.id === id)) { sel = null; selItem = id; }
+  else {
+    (function walk(n, up) {
+      if (n.id === id) { for (const a of up) delete a.collapsed; return true; }   // uitklappen telt niet als wijziging; wordt pas bewaard bij de volgende echte wijziging
+      return n.children.some(k => walk(k, [...up, n]));
+    })(map.root, []);
+    sel = id;
+  }
+  render();
+  const g = geo.get(id); if (!g) return;
+  if (view.s < .8) view.s = 1;
+  view.x = canvas.clientWidth / 2 - (g.x + g.w / 2) * view.s; view.y = canvas.clientHeight / 2 - (g.y + g.h / 2) * view.s;
+  applyView();
+  const el = els.get(id) || iels.get(id);
+  if (el) { el.classList.remove('found'); void el.offsetWidth; el.classList.add('found'); setTimeout(() => el.classList.remove('found'), 2600); }
+}
 async function drawList() {
-  const grid = $('pGrid'), q = $('pSearch').value.trim().toLowerCase(), cards = [], all = [];
+  const run = ++drawRun, grid = $('pGrid'), raw = $('pSearch').value.trim(), terms = fold(raw).split(/\s+/).filter(Boolean), q = terms.length > 0, cards = [], all = [];
   for (const it of await store.list()) { const m = await store.load(it.id); if (m) all.push(m); }
+  if (run !== drawRun) return;   // intussen is er verder getypt: alleen de nieuwste tekenen
+  if (raw !== lastQ) { hitsOpen.clear(); lastQ = raw; }
   const dirs = new Set(fresh);
   for (const m of all) for (let f = m.folder || ''; f; f = up(f)) dirs.add(f);
   const names = [...dirs].sort(byPath);
@@ -859,7 +919,7 @@ async function drawList() {
   ($('pFolders') || $('pMsg').before(Object.assign(document.createElement('nav'), { id: 'pFolders' })) || $('pFolders')).replaceChildren(...bar);
   const add = document.createElement('button');
   add.className = 'card new'; add.textContent = '+ Nieuwe mindmap' + (folder ? ` in "${leaf(folder)}"` : ''); add.onclick = newMap;
-  if (!picking) cards.push(add);
+  if (!picking && !q) cards.push(add);   // tijdens zoeken alleen treffers
   const size = new Map(all.map(m => [m.id, countAll(m.root)])), due = new Map(all.map(m => [m.id, nextDue(m.root)])), tasks = new Map(all.map(m => [m.id, openTasks(m.root)]));
   const now = new Date(), today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   const last = (a, b) => b.updated - a.updated, by = {
@@ -875,7 +935,7 @@ async function drawList() {
   $('pOpen')?.classList.toggle('on', onlyOpen);
   for (const m of all) {
     const it = m;
-    if (q ? !m.title.toLowerCase().includes(q) : folder !== null && (m.folder || '') !== folder) continue;   // zoeken gaat door alle mappen
+    if (q ? !terms.every(t => fold(m.title).includes(t)) : folder !== null && (m.folder || '') !== folder) continue;   // zoeken gaat door alle mappen
     if (picking && m.id === map?.id) continue;   // naar zichzelf doorklikken kan niet
     const k = tasks.get(m.id); if (onlyOpen && !k) continue;
     const card = document.createElement('article'), n = size.get(m.id), d = due.get(m.id), late = !!d && d.slice(0, 10) < today;
@@ -918,6 +978,46 @@ async function drawList() {
   }
   if (onlyOpen && !cards.some(c => c.tagName === 'ARTICLE')) cards.push(Object.assign(document.createElement('p'), { className: 'none', textContent: 'Geen mindmaps met open Todoist-taken' + (q ? ' die bij je zoekopdracht passen.' : folder ? ' in deze map.' : '.') }));
   grid.replaceChildren(...cards);
+  // kopjes en inhoudelijke treffers onder de kaarten
+  const head = $('pTitles') || grid.before(Object.assign(document.createElement('h2'), { id: 'pTitles', className: 'phead' })) || $('pTitles');
+  const box = $('pHits') || grid.after(Object.assign(document.createElement('section'), { id: 'pHits' })) || $('pHits');
+  const nTitles = cards.filter(c => c.tagName === 'ARTICLE').length;
+  head.hidden = !q; head.textContent = nTitles ? `Mindmaps met "${raw}" in de titel (${nTitles})` : `Geen mindmap met "${raw}" in de titel`;
+  if (!q || raw.length < 2) return box.replaceChildren();
+  const groups = [];
+  for (const m of all) {
+    if (onlyOpen && !tasks.get(m.id) || picking && m.id === map?.id) continue;
+    const hits = searchMap(m, terms); if (!hits.length) continue;
+    const sec = document.createElement('section'), title = document.createElement('button');
+    sec.className = 'hgroup'; title.className = 'htitle';
+    title.append(Object.assign(document.createElement('b'), { textContent: m.title }), Object.assign(document.createElement('small'), {
+      textContent: (m.folder ? `📁 ${shown(m.folder)} · ` : '') + `${hits.length} ${hits.length === 1 ? 'treffer' : 'treffers'}` }));
+    title.onclick = () => picking ? endPick(m.id) : goToHit(m.id, m.root.id);
+    sec.append(title);
+    const showAll = hitsOpen.has(m.id) || hits.length <= 6;
+    for (const h of showAll ? hits : hits.slice(0, 5)) {
+      const b = document.createElement('button'), main = h.fields.find(f => !f[0]), text = h.item ? h.n.text : h.n.text || '(midden)';
+      b.className = 'hit';
+      const t = document.createElement('span'); t.className = 'ht';
+      t.append(h.item ? '' : pre(h.n), ...(main ? marked(text, terms, 140) : [text.length > 140 ? text.slice(0, 140) + '…' : text]));
+      b.append(t);
+      if (h.path.length > 1 || h.item) b.append(Object.assign(document.createElement('span'), { className: 'hp', textContent: h.item ? 'Whiteboard' : h.path.slice(1).join(' › ') }));
+      for (const [label, val] of h.fields.filter(f => f[0]).slice(0, 2)) {
+        const x = document.createElement('span'); x.className = 'hx'; x.append(label + ' ', ...marked(val, terms, 120)); b.append(x);
+      }
+      b.onclick = () => picking ? endPick(m.id) : goToHit(m.id, h.id);
+      sec.append(b);
+    }
+    if (!showAll) {
+      const more = document.createElement('button'); more.className = 'hmore'; more.textContent = `Nog ${hits.length - 5} ${hits.length - 5 === 1 ? 'treffer' : 'treffers'} in deze mindmap`;
+      more.onclick = () => { hitsOpen.add(m.id); drawList(); }; sec.append(more);
+    }
+    groups.push([hits.length, sec]);
+  }
+  const total = groups.reduce((a, g) => a + g[0], 0);
+  const h2 = Object.assign(document.createElement('h2'), { className: 'phead', textContent: total
+    ? `In de inhoud: ${total} ${total === 1 ? 'treffer' : 'treffers'} in ${groups.length} ${groups.length === 1 ? 'mindmap' : 'mindmaps'}` : `Niets gevonden in de inhoud van de mindmaps` });
+  box.replaceChildren(h2, ...groups.map(g => g[1]));
 }
 /* ---------- Importeren: MindMeister-export (FreeMind .mm, los of in een zip) of een eigen back-up (.json) ---------- */
 const FM_ICONS = { button_ok: '✅', button_cancel: '⛔', stop: '⛔', bookmark: '⭐', help: '❓', idea: '💡', messagebox_warning: '❗', yes: '❗',

@@ -294,3 +294,19 @@ body { position: fixed; inset: 0; height: auto; }
 #ctx .list button:hover { border-color: var(--line); }
 #ctx .urls { grid-template-columns: 1fr; }
 #ctx .urls button { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Zoeken in de inhoud */
+.phead { margin: 4px 0 10px; font-size: 14px; font-weight: 600; color: var(--muted); }
+#pHits { margin-top: 22px; }
+#pHits:empty { display: none; }
+.hgroup { margin-bottom: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); overflow: hidden; }
+.hgroup button { display: block; width: 100%; text-align: left; border: 0; border-radius: 0; background: none; padding: 8px 12px; }
+.hgroup button + button { border-top: 1px solid var(--line); }
+.hgroup button:hover { background: var(--bg); }
+.htitle b { margin-right: 8px; }
+.htitle small, .hp, .hx { font-size: 12px; color: var(--muted); }
+.hit .ht, .hp, .hx { display: block; overflow-wrap: anywhere; }
+.hit { padding-left: 24px !important; }
+.hmore { color: var(--accent); font-size: 13px; }
+#pHits mark { background: color-mix(in srgb, #facc15 55%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; }
+.node.found, .item.found { animation: found 2.6s ease-out; }
+@keyframes found { 0%, 40% { box-shadow: 0 0 0 6px #facc15; } 100% { box-shadow: 0 0 0 0 transparent; } }
