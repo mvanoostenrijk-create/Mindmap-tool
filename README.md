@@ -22,9 +22,9 @@ De app start in het overzicht "Mijn mindmaps". Elke mindmap staat er als kaart m
 | Mindmap openen | Klik of tik op de kaart |
 | Nieuwe mindmap | Kaart "+ Nieuwe mindmap" |
 | Zoeken | Zoekveld rechtsboven. Bovenaan staan de mindmaps met je zoekwoord in de titel, daaronder de treffers in de inhoud, per mindmap: de tak (zoekwoord geel gemarkeerd), de takken erboven, en waar het in stond (🗒 notitie, 🔗 link, 📎 bijlage, of Whiteboard). Tik op een treffer en de mindmap opent op die tak: ingeklapte takken gaan open en de tak licht even geel op. Tik op de naam van de mindmap om hem gewoon te openen |
-| Volgorde kiezen | Keuzelijst naast het zoekveld: laatst gewijzigd (standaard), laatst geopend op dit apparaat (met "geopend" en het tijdstip op de kaart), langst niet gewijzigd, naam A–Z of Z–A, meeste takken, of eerstvolgende deadline. Bij die laatste staan mindmaps met de vroegste open Todoist-deadline bovenaan, met de datum op de kaart (📅); mindmaps zonder open deadline komen daarna |
+| Volgorde kiezen | Keuzelijst naast het zoekveld: laatst gewijzigd (standaard), laatst geopend op dit apparaat (met "geopend" en het tijdstip op de kaart), langst niet gewijzigd, naam A–Z of Z–A, meeste takken, of eerstvolgende deadline. Bij die laatste staan mindmaps met de vroegste open deadline bovenaan, met de datum op de kaart (📅); mindmaps zonder open deadline komen daarna |
 | Tegels of lijst | ▦ toont kaarten met een miniatuur, ☰ een compacte lijst met één regel per mindmap |
-| Alleen mindmaps met open taken | Knop "☑ Open taken": toont alleen mindmaps met minstens één open Todoist-taak, met het aantal op de kaart. Nog een keer tikken zet het filter uit. Het filter staat na herstarten van de app weer uit; de getallen bij de mappen tellen alle mindmaps |
+| Alleen mindmaps met open taken | Knop "☑ Open taken": toont alleen mindmaps met minstens één open taak (Todoist of alleen in de mindmap), met het aantal op de kaart. Nog een keer tikken zet het filter uit. Het filter staat na herstarten van de app weer uit; de getallen bij de mappen tellen alle mindmaps |
 | Verlopen deadline | Heeft een mindmap een open taak waarvan de deadline voorbij is, dan staat de vroegste datum in rood op de kaart (📅), in elke volgorde. Een deadline van vandaag telt nog niet als verlopen |
 | Hele naam van een mindmap lezen | Houd de muis even stil op de kaart |
 | Mindmap verwijderen | ✕ op de kaart, daarna "Zeker?" |
@@ -215,7 +215,10 @@ De app heeft geen eigen vingerafdruk-login; de wachtwoordmanager van je apparaat
 
 **Eenmalig koppelen, per apparaat:** kopieer in Todoist je API-token (Instellingen → Integraties → Ontwikkelaar). Plak het in de app onder ☰ → "Todoist API-token" en klik op "Koppel Todoist". Het token blijft op dat apparaat.
 
-**Taak maken:** selecteer een tak en klik op "✓ Taak". Kies project, deadline in gewone taal ("morgen", "vrijdag", "17 nov") en prioriteit. De taak krijgt in Todoist de omschrijving "Uit mindmap: <titel>".
+**Taak maken:** selecteer een tak en klik op "✓ Taak". Kies bovenin "In Todoist" of "Alleen in mindmap" (de app onthoudt je laatste keuze per apparaat; zonder Todoist-koppeling is het altijd "Alleen in mindmap").
+
+- **In Todoist:** kies project, deadline in gewone taal ("morgen", "vrijdag", "17 nov") en prioriteit. De taak krijgt in Todoist de omschrijving "Uit mindmap: <titel>".
+- **Alleen in mindmap:** de tekst van de tak is de taak; kies een deadline (datum) en prioriteit. Er gaat niets naar Todoist. Klik opnieuw op "✓ Taak" om de deadline of prioriteit te wijzigen, de taak af te ronden ("Afgerond"/"Heropen") of te verwijderen. Afvinken kan ook in het takenoverzicht.
 
 **Status in de mindmap:**
 
@@ -225,7 +228,19 @@ De app heeft geen eigen vingerafdruk-login; de wachtwoordmanager van je apparaat
 | ☑ en doorgestreept | Taak is afgerond in Todoist |
 | ⚠ | Taak bestaat niet meer in Todoist |
 
-De status wordt opgehaald bij het openen van een mindmap, bij terugkeer naar de app en elke vijf minuten. Klik opnieuw op "✓ Taak" voor de status, een link naar de taak en de knop "Ontkoppel". Afvinken doe je in Todoist zelf.
+De status wordt opgehaald bij het openen van een mindmap, bij terugkeer naar de app en elke vijf minuten. Klik opnieuw op "✓ Taak" voor de status, een link naar de taak en de knop "Ontkoppel". Todoist-taken vink je af in Todoist zelf.
+
+### Takenoverzicht
+
+Kies in het overzicht rechts naast ▦ en ☰ de knop "✓ Taken". Je ziet dan alle taken uit je mindmaps als lijst: de taak (met de tak erboven in klein), de map en mindmap waar hij bij hoort, de deadline (in rood als hij verlopen is), de prioriteit (P1–P3 en eventueel het gekleurde rondje van de tak) en of hij in Todoist of alleen in de mindmap staat. Bovenaan staan de taken met de vroegste deadline, daarna die zonder deadline, elk op prioriteit.
+
+- **Filteren op map:** tik een map aan; je ziet de taken uit die map én de submappen.
+- **Filteren op mindmap:** keuzelijst "Alle mindmaps".
+- **Zoeken:** het zoekveld filtert op de tekst van de taak, de notitie en de naam van de mindmap.
+- **Afgeronde taken:** knop "Ook afgeronde".
+- **Afvinken:** tik op ☐ bij een taak die alleen in de mindmap staat. Tik op de rest van de regel om de tak in de mindmap te openen.
+
+De status van Todoist-taken in het overzicht is die van de laatste keer dat je de mindmap opende.
 
 ## Exporteren
 

@@ -30,7 +30,7 @@ Gebruiker werkt met beperkte tokens: één fase per sessie, geen frameworks, gee
 ## Fases
 1. Kern-editor, lokaal opgeslagen — KLAAR (touch/pinch nog niet op echte iPad getest).
 2. Login + cloud-sync + PWA — KLAAR. Draait op GitHub Pages (repo is publiek): https://mvanoostenrijk-create.github.io/Mindmap-tool/ ; gebruiker bevestigt dat het werkt, ook op iPad.
-3. Todoist — KLAAR (module `todoist` in app.js). API v1 (`https://api.todoist.com/api/v1/`), rechtstreeks vanuit de browser met persoonlijk token in localStorage (per apparaat). `node.task = {id, done, due, gone?}` synct mee. Status via GET `tasks/{id}` bij openen, terugkeren naar de app en elke 5 min. Gebruiker bevestigt dat het werkt.
+3. Todoist — KLAAR (module `todoist` in app.js). API v1 (`https://api.todoist.com/api/v1/`), rechtstreeks vanuit de browser met persoonlijk token in localStorage (per apparaat). `node.task = {id, done, due, gone?}` synct mee. Status via GET `tasks/{id}` bij openen, terugkeren naar de app en elke 5 min (ook `p` = Todoist-prioriteit 2–4, 4 = P1). Gebruiker bevestigt dat het werkt.
 4. Export — GEBOUWD (zijbalk): PNG via canvas (`drawCanvas`, altijd licht thema), PDF als zelfgebouwd één-pagina-A4-bestand met JPEG (`makePdf`), Markdown-outline (`outline`) als bestand of naar klembord. `deliver()` gebruikt op touch-apparaten het deelmenu, anders download. Getest in Chromium; deelmenu op iPad nog niet bevestigd.
 
 6. Verbindingen, afbeeldingen + Pexels, Claude-paneel — GEBOUWD; Pexels en Claude alleen getest met nagebootste API's (CORS in de praktijk onbevestigd). Webvoorbeeld van een link via `api.microlink.io` (schermafbeelding → `node.img`), knop `fLinkShot` in module `media`; ook alleen nagebootst getest.
@@ -52,6 +52,8 @@ Gebruiker werkt met beperkte tokens: één fase per sessie, geen frameworks, gee
 13. Webadressen in de tekst van een tak werken als link (onderstreept, tikken opent, ook 🔗-icoon; onderin beeld, contextmenu) — GEBOUWD, getest in Chromium incl. nagebootste iPad-touch; gebruiker meldde dat tikken op de link in de tak eerst niet werkte, daarop tikken toegevoegd. Op echte iPad nog niet bevestigd.
 
 14. Zoeken in de inhoud (treffers per mindmap, doorklikken naar de tak) — GEBOUWD, getest in Chromium (laptop- en telefoonbreedte); iPad niet getest.
+
+15. Taken zonder Todoist + takenoverzicht — GEBOUWD, getest in Chromium (laptop- en telefoonbreedte); iPad niet getest. Taak zonder `task.id` = alleen in de mindmap (`{done, due (YYYY-MM-DD), p?}`); keuzerij `#kWhere`, datumveld `kDate` en knop `kDone` worden in app.js opgebouwd (`where()`, `mode()`), keuze onthouden in `mm:task-where`; `refresh()` slaat taken zonder id over. Overzicht = derde weergave `cardView 'tasks'` (`drawTasks`): map-filter incl. submappen, keuzelijst `#pTMap` (`taskMap`), knop `#pTDone` (`taskDone`), afvinken via `setTaskDone` (alleen lokale taken), klik op regel = `goToHit`.
 
 Publicatie: `sw.js` haalt online op met `cache: 'no-cache'` (vraagt altijd na bij de server), zodat een update na opnieuw openen meteen zichtbaar is in plaats van pas na de 10 min cache van GitHub Pages; de CDN van GitHub kan nog kort de oude versie geven. Een oude Pages-run (b07792d, 2 dec) hangt in de wachtrij en is niet te annuleren.
 
