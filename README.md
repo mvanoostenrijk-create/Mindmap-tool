@@ -236,11 +236,12 @@ Kies in het overzicht rechts naast ▦ en ☰ de knop "✓ Taken". Je ziet dan a
 
 - **Filteren op map:** tik een map aan; je ziet de taken uit die map én de submappen.
 - **Filteren op mindmap:** keuzelijst "Alle mindmaps".
+- **Snelfilters op deadline:** Alles, Te laat, Vandaag en Deze week (t/m zondag), met het aantal erbij. Net als je tijdprojecten in Todoist tellen verlopen taken mee bij Vandaag en Deze week. Taken zonder deadline vallen onder Alles.
 - **Zoeken:** het zoekveld filtert op de tekst van de taak, de notitie en de naam van de mindmap.
 - **Afgeronde taken:** knop "Ook afgeronde".
 - **Afvinken:** tik op ☐ bij een taak die alleen in de mindmap staat. Tik op de rest van de regel om de tak in de mindmap te openen.
 
-De status van Todoist-taken in het overzicht is die van de laatste keer dat je de mindmap opende.
+Als Todoist op dit apparaat gekoppeld is, haalt de app bij het openen van het takenoverzicht de status van alle Todoist-taken op (afgerond, deadline, prioriteit, verwijderd), hooguit eens per minuut. De lijst werkt zichzelf bij als er iets veranderd is.
 
 ## Exporteren
 

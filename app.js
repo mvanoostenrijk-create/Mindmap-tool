@@ -876,7 +876,7 @@ async function goToHit(mapId, id) {   // mindmap openen, ingeklapte takken erbov
   if (el) { el.classList.remove('found'); void el.offsetWidth; el.classList.add('found'); setTimeout(() => el.classList.remove('found'), 2600); }
 }
 // Takenoverzicht: alle taken (Todoist én alleen-in-mindmap) uit de mindmaps in de gekozen map, inclusief submappen
-let taskMap = '', taskDone = false;   // filter op één mindmap; afgeronde taken tonen. Bewust niet onthouden
+let taskMap = '', taskDone = false, taskWhen = '';   // taskWhen: '' alles, 'late', 'today', 'week'   // filter op één mindmap; afgeronde taken tonen. Bewust niet onthouden
 const PRIO_T = { 4: ['P1', '#e03131'], 3: ['P2', '#f59f00'], 2: ['P3', '#1c7ed6'] };   // Todoist-schaal: 4 = P1 (hoogst)
 const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 async function setTaskDone(mapId, nodeId, done) {   // afvinken vanuit het overzicht, alleen voor taken die niet in Todoist staan
@@ -902,8 +902,23 @@ function drawTasks(all, terms, raw) {
   }
   $('pTDone')?.classList.toggle('on', taskDone);
   const open = t => !t.done && !t.gone;
-  const list = rows.filter(r => (!taskMap || r.m.id === taskMap) && (taskDone || open(r.t))
+  // Snelfilters op deadline, net als de tijdprojecten in Todoist: Vandaag en Deze week tellen verlopen taken mee; week = t/m zondag
+  const d = new Date(); d.setDate(d.getDate() + (7 - d.getDay()) % 7);
+  const sunday = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const WHEN = [['', 'Alles', () => true], ['late', 'Te laat', x => x < today], ['today', 'Vandaag', x => x <= today], ['week', 'Deze week', x => x <= sunday]];
+  const when = k => { const f = WHEN.find(w => w[0] === k)[2]; return r => !k || !!r.t.due && open(r.t) && f(r.t.due.slice(0, 10)); };
+  const base = rows.filter(r => (!taskMap || r.m.id === taskMap) && (taskDone || open(r.t))
     && terms.every(q => fold(r.n.text + ' ' + (r.n.note || '') + ' ' + r.m.title).includes(q)));
+  const list = base.filter(when(taskWhen));
+  const chips = document.createElement('div'); chips.className = 'tchips';
+  for (const [k, label] of WHEN) {
+    const b = document.createElement('button'), c = base.filter(when(k)).length;
+    b.textContent = k ? `${label} (${c})` : label; b.classList.toggle('on', taskWhen === k);
+    if (k === 'late' && c) b.classList.add('late');
+    b.onclick = () => { taskWhen = k; drawList(); };
+    chips.append(b);
+  }
+  if (todoist.on() && rows.some(r => r.t.id)) todoist.syncAll(all).then(ch => { if (ch && cardView === 'tasks' && isHome()) drawList(); });
   const key = r => [open(r.t) ? 0 : 1, r.t.due ? r.t.due.slice(0, 10) : '~', -(r.t.p || 1), r.n.prio || 10];
   list.sort((a, b) => { const x = key(a), y = key(b); for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] < y[i] ? -1 : 1; return a.n.text.localeCompare(b.n.text, 'nl'); });
   grid.classList.remove('list'); grid.classList.add('tasks');
@@ -932,9 +947,10 @@ function drawTasks(all, terms, raw) {
     row.onkeydown = e => { if (e.key === 'Enter' && e.target === row) goToHit(m.id, n.id); };
     return row;
   });
-  if (!out.length) out.push(Object.assign(document.createElement('p'), { className: 'none', textContent: (rows.length ? 'Geen ' + (taskDone ? '' : 'open ') + 'taken' + (terms.length ? ` met "${raw}"` : '') : 'Nog geen taken')
+  if (!out.length) out.push(Object.assign(document.createElement('p'), { className: 'none', textContent: (rows.length ? 'Geen ' + (taskDone && !taskWhen ? '' : 'open ') + 'taken' + (taskWhen ? ` (${WHEN.find(w => w[0] === taskWhen)[1].toLowerCase()})` : '') + (terms.length ? ` met "${raw}"` : '') : 'Nog geen taken')
     + (taskMap ? ' in deze mindmap.' : folder ? ' in deze map.' : '.') + (rows.length ? '' : ' Maak er een met "✓ Taak" onderin een mindmap.') }));
   else { const n = list.filter(r => open(r.t)).length; out.unshift(Object.assign(document.createElement('p'), { className: 'none', textContent: `${n} open ${n === 1 ? 'taak' : 'taken'}` + (taskDone ? `, ${list.length - n} afgerond` : '') })); }
+  out.unshift(chips);
   grid.replaceChildren(...out);
   if ($('pTitles')) $('pTitles').hidden = true;
   $('pHits')?.replaceChildren();
@@ -1942,6 +1958,49 @@ const todoist = (() => {
     }
     if (changed) { touch(); render(); }
   }
+  // Alle gekoppelde taken in alle mindmaps bijwerken (voor het takenoverzicht). Eén lijst van open taken; wat daar niet in staat is
+  // afgerond of verwijderd, en alleen die worden los opgevraagd (die waren nog open, dus dat zijn er weinig).
+  let lastAll = 0;
+  async function syncAll(maps) {
+    if (!tok() || checking || Date.now() - lastAll < 60000) return false;
+    const want = [];
+    for (const m of maps) (function walk(n) { if (n.task?.id && !n.task.gone) want.push([m, n]); n.children.forEach(walk); })(m.root);
+    if (!want.length) return false;
+    checking = true; lastAll = Date.now();
+    const active = new Map(), got = new Map();
+    try {
+      const ids = [...new Set(want.map(w => w[1].task.id))];
+      const page = async q => {   // alle pagina's van een lijst open taken
+        let cursor = '';
+        do {
+          const d = await call('tasks?limit=200' + q + (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''));
+          for (const t of Array.isArray(d) ? d : d?.results || []) active.set(String(t.id), t);
+          cursor = Array.isArray(d) ? '' : d?.next_cursor || '';
+        } while (cursor);
+      };
+      try { for (let i = 0; i < ids.length; i += 100) await page('&ids=' + encodeURIComponent(ids.slice(i, i + 100).join(','))); }
+      catch (e) { if (e.status !== 400) throw e; active.clear(); await page(''); }   // filter op ids niet geaccepteerd: alle open taken
+      let n = 0;
+      for (const [, node] of want) {
+        const id = String(node.task.id);
+        if (active.has(id) || node.task.done || got.has(id) || n >= 40) continue;
+        got.set(id, await call('tasks/' + encodeURIComponent(id))); n++;
+      }
+    } catch { checking = false; return false; }   // niet bereikbaar: over een minuut opnieuw
+    checking = false;
+    const dirty = new Set();
+    for (const [m, node] of want) {
+      const t = node.task, id = String(t.id), r = active.get(id) || got.get(id);
+      if (!active.has(id) && !got.has(id)) continue;   // al afgerond en niet heropend, of niet opgevraagd
+      const next = !r || r.is_deleted ? { gone: true } : { done: !!r.checked, due: r.due?.date || null, p: r.priority > 1 ? r.priority : null };
+      for (const k in next) if ((t[k] ?? null) !== (next[k] ?? null)) { next[k] === null ? delete t[k] : t[k] = next[k]; dirty.add(m); }
+    }
+    for (const m of dirty) {
+      if (map?.id === m.id && map !== m) continue;   // open mindmap is een ander object: die werkt refresh() zelf bij
+      m.updated = Date.now(); await store.save(m);
+    }
+    return dirty.size > 0;
+  }
   $('tTask').onclick = open;
   $('kCancel').onclick = close;
   $('dlg').onsubmit = e => { e.preventDefault(); make(); };
@@ -1954,7 +2013,7 @@ const todoist = (() => {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
   setInterval(() => { if (!document.hidden) refresh(); }, 300000);
   drawAcct();
-  return { refresh, close };
+  return { refresh, close, syncAll, on: () => !!tok() };
 })();
 
 /* ---------- Cloud-sync (Supabase). Lokaal blijft leidend voor snelheid en offline; per mindmap wint de laatste wijziging. ---------- */
