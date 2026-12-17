@@ -100,7 +100,7 @@ button.primary { background: var(--accent); color: var(--accent-text); border-co
 .dlg h2 { margin: 0; font-size: 17px; }
 #kNew, #kHave { display: flex; flex-direction: column; gap: 10px; }
 .dlg label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
-.dlg .row { display: flex; gap: 8px; justify-content: flex-end; }
+.dlg .row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
 #kUnlink { margin-right: auto; color: var(--danger); }
 #kOpen { color: var(--accent); }
 select { font: inherit; font-size: 16px; color: var(--text); background: var(--bg);
@@ -310,3 +310,35 @@ body { position: fixed; inset: 0; height: auto; }
 #pHits mark { background: color-mix(in srgb, #facc15 55%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; }
 .node.found, .item.found { animation: found 2.6s ease-out; }
 @keyframes found { 0%, 40% { box-shadow: 0 0 0 6px #facc15; } 100% { box-shadow: 0 0 0 0 transparent; } }
+
+/* Taak alleen in de mindmap, takenoverzicht */
+.seg { display: flex; }
+.seg button { flex: 1; border-radius: 0; }
+.seg button:first-child { border-radius: 8px 0 0 8px; }
+.seg button:last-child { border-radius: 0 8px 8px 0; margin-left: -1px; }
+.seg button.on, #pTDone.on { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+#pView button:not(:first-child):not(:last-child) { border-radius: 0; margin-left: -1px; }
+#pTMap { width: auto; max-width: 220px; flex: none; }
+#pGrid.tasks { grid-template-columns: 1fr; gap: 6px; }
+.trow { display: grid; grid-template-columns: 40px minmax(0, 2fr) minmax(0, 1.3fr) 76px 64px 64px; gap: 10px; align-items: center;
+  padding: 6px 10px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); cursor: pointer; font-size: 14px; }
+.trow:hover, .trow:focus-visible { border-color: var(--accent); outline: none; }
+.trow.done .twhat b { text-decoration: line-through; color: var(--muted); }
+.tbox { min-height: 36px; min-width: 36px; padding: 0; font-size: 20px; border: none; background: none; }
+.tbox:disabled { opacity: .55; cursor: default; }
+.twhat b, .twhat small, .twhere { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.twhat b { font-weight: 600; }
+.twhat small, .twhere, .tsrc, .tdue { font-size: 12px; color: var(--muted); }
+.tdue.late { color: var(--danger); font-weight: 600; }
+.tprio { display: flex; gap: 4px; }
+.tprio i { font-style: normal; font-size: 11px; font-weight: 700; color: #fff; border-radius: 999px; min-width: 20px; height: 20px;
+  display: inline-flex; align-items: center; justify-content: center; padding: 0 5px; }
+@media (max-width: 700px) {
+  .trow { grid-template-columns: 36px minmax(0, 1fr) auto; grid-template-areas: "b w p" "b m d"; row-gap: 2px; }
+  .tbox { grid-area: b; } .twhat { grid-area: w; } .twhere { grid-area: m; } .tdue { grid-area: d; text-align: right; } .tprio { grid-area: p; justify-content: flex-end; }
+  .tsrc { display: none; }
+}
+.tchips { display: flex; flex-wrap: wrap; gap: 6px; }
+.tchips button { border-radius: 999px; padding: 4px 12px; }
+.tchips button.late { color: var(--danger); border-color: var(--danger); }
+.tchips button.on { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }

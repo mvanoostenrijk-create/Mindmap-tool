@@ -807,7 +807,7 @@ async function setFolder(ids, to) {   // to: nieuw pad, of functie oud pad → n
 // Volgorde en weergave van het overzicht: per apparaat onthouden (localStorage), synct niet mee
 const SORTS = [['recent', 'Laatst gewijzigd'], ['geopend', 'Laatst geopend'], ['oud', 'Langst niet gewijzigd'], ['az', 'Naam A–Z'], ['za', 'Naam Z–A'], ['groot', 'Meeste takken'], ['deadline', 'Eerstvolgende deadline']];
 const pref = (k, v) => { try { if (v === undefined) return localStorage.getItem('mm:' + k); localStorage.setItem('mm:' + k, v); } catch {} return null; };
-let sortBy = SORTS.some(x => x[0] === pref('sort')) ? pref('sort') : 'recent', cardView = pref('view') === 'list' ? 'list' : 'tiles';
+let sortBy = SORTS.some(x => x[0] === pref('sort')) ? pref('sort') : 'recent', cardView = ['list', 'tasks'].includes(pref('view')) ? pref('view') : 'tiles';
 const nextDue = n => {   // vroegste deadline van een open Todoist-taak in deze (deel)boom, of null
   let d = n.task?.due && !n.task.done && !n.task.gone ? n.task.due : null;
   for (const k of n.children) { const e = nextDue(k); if (e && (!d || e < d)) d = e; }
@@ -875,6 +875,86 @@ async function goToHit(mapId, id) {   // mindmap openen, ingeklapte takken erbov
   const el = els.get(id) || iels.get(id);
   if (el) { el.classList.remove('found'); void el.offsetWidth; el.classList.add('found'); setTimeout(() => el.classList.remove('found'), 2600); }
 }
+// Takenoverzicht: alle taken (Todoist én alleen-in-mindmap) uit de mindmaps in de gekozen map, inclusief submappen
+let taskMap = '', taskDone = false, taskWhen = '';   // taskWhen: '' alles, 'late', 'today', 'week'   // filter op één mindmap; afgeronde taken tonen. Bewust niet onthouden
+const PRIO_T = { 4: ['P1', '#e03131'], 3: ['P2', '#f59f00'], 2: ['P3', '#1c7ed6'] };   // Todoist-schaal: 4 = P1 (hoogst)
+const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+async function setTaskDone(mapId, nodeId, done) {   // afvinken vanuit het overzicht, alleen voor taken die niet in Todoist staan
+  const m = map?.id === mapId ? map : await store.load(mapId); if (!m) return;
+  const n = (function find(x) { return x.id === nodeId ? x : x.children.reduce((a, k) => a || find(k), null); })(m.root);
+  if (!n?.task || n.task.id) return;
+  n.task.done = done; m.updated = Date.now(); await store.save(m);
+  drawList();
+}
+function drawTasks(all, terms, raw) {
+  const grid = $('pGrid'), today = todayStr(), rows = [];
+  const inFolder = m => folder === null || (folder === '' ? !m.folder : !!m.folder && within(m.folder, folder));
+  for (const m of all) if (inFolder(m)) (function walk(n, path) {
+    if (n.task) rows.push({ m, n, t: n.task, path });
+    for (const k of n.children) walk(k, [...path, n.text]);
+  })(m.root, []);
+  const maps = [...new Map(rows.map(r => [r.m.id, r.m])).values()].sort((a, b) => a.title.localeCompare(b.title, 'nl'));
+  if (taskMap && !maps.some(m => m.id === taskMap)) taskMap = '';
+  const pick = $('pTMap');
+  if (pick) {
+    pick.replaceChildren(new Option('Alle mindmaps', ''), ...maps.map(m => new Option((folder === null && m.folder ? shown(m.folder) + ' › ' : '') + m.title, m.id)));
+    pick.value = taskMap;
+  }
+  $('pTDone')?.classList.toggle('on', taskDone);
+  const open = t => !t.done && !t.gone;
+  // Snelfilters op deadline, net als de tijdprojecten in Todoist: Vandaag en Deze week tellen verlopen taken mee; week = t/m zondag
+  const d = new Date(); d.setDate(d.getDate() + (7 - d.getDay()) % 7);
+  const sunday = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const WHEN = [['', 'Alles', () => true], ['late', 'Te laat', x => x < today], ['today', 'Vandaag', x => x <= today], ['week', 'Deze week', x => x <= sunday]];
+  const when = k => { const f = WHEN.find(w => w[0] === k)[2]; return r => !k || !!r.t.due && open(r.t) && f(r.t.due.slice(0, 10)); };
+  const base = rows.filter(r => (!taskMap || r.m.id === taskMap) && (taskDone || open(r.t))
+    && terms.every(q => fold(r.n.text + ' ' + (r.n.note || '') + ' ' + r.m.title).includes(q)));
+  const list = base.filter(when(taskWhen));
+  const chips = document.createElement('div'); chips.className = 'tchips';
+  for (const [k, label] of WHEN) {
+    const b = document.createElement('button'), c = base.filter(when(k)).length;
+    b.textContent = k ? `${label} (${c})` : label; b.classList.toggle('on', taskWhen === k);
+    if (k === 'late' && c) b.classList.add('late');
+    b.onclick = () => { taskWhen = k; drawList(); };
+    chips.append(b);
+  }
+  if (todoist.on() && rows.some(r => r.t.id)) todoist.syncAll(all).then(ch => { if (ch && cardView === 'tasks' && isHome()) drawList(); });
+  const key = r => [open(r.t) ? 0 : 1, r.t.due ? r.t.due.slice(0, 10) : '~', -(r.t.p || 1), r.n.prio || 10];
+  list.sort((a, b) => { const x = key(a), y = key(b); for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] < y[i] ? -1 : 1; return a.n.text.localeCompare(b.n.text, 'nl'); });
+  grid.classList.remove('list'); grid.classList.add('tasks');
+  $('pView')?.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === 'tasks'));
+  const out = list.map(({ m, n, t, path }) => {
+    const row = document.createElement('article'), mine = !t.id;
+    row.className = 'trow' + (open(t) ? '' : ' done'); row.tabIndex = 0;
+    const box = document.createElement('button'); box.className = 'tbox';
+    box.textContent = t.gone ? '⚠' : t.done ? '☑' : '☐';
+    if (mine && !t.gone) { box.title = t.done ? 'Heropen' : 'Afvinken'; box.onclick = e => { e.stopPropagation(); setTaskDone(m.id, n.id, !t.done); }; }
+    else { box.disabled = true; box.title = t.gone ? 'Bestaat niet meer in Todoist' : 'Afvinken in Todoist'; }
+    const what = document.createElement('div'); what.className = 'twhat';
+    what.append(Object.assign(document.createElement('b'), { textContent: n.text || '(leeg)' }));
+    if (path.length > 1) what.append(Object.assign(document.createElement('small'), { textContent: path.slice(1).join(' › ') }));
+    const where = document.createElement('div'); where.className = 'twhere';
+    where.textContent = (m.folder ? '📁 ' + shown(m.folder) + ' › ' : '') + m.title;
+    const due = document.createElement('span'); due.className = 'tdue';
+    if (t.due) { due.textContent = '📅 ' + fmtDue(t.due); if (open(t) && t.due.slice(0, 10) < today) { due.classList.add('late'); due.title = 'Deadline verlopen'; } }
+    const pr = document.createElement('span'); pr.className = 'tprio';
+    if (PRIO_T[t.p]) pr.append(Object.assign(document.createElement('i'), { className: 'pt', textContent: PRIO_T[t.p][0], style: 'background:' + PRIO_T[t.p][1] }));
+    if (n.prio) { const c = document.createElement('i'); c.className = 'pn'; c.textContent = n.prio; c.title = 'Prioriteit ' + n.prio; c.style.background = PRIO[n.prio - 1][0]; c.style.color = PRIO[n.prio - 1][1]; pr.append(c); }
+    const src = document.createElement('span'); src.className = 'tsrc'; src.textContent = mine ? 'mindmap' : 'Todoist';
+    row.append(box, what, where, due, pr, src);
+    row.title = 'Open de tak in de mindmap';
+    row.onclick = () => goToHit(m.id, n.id);
+    row.onkeydown = e => { if (e.key === 'Enter' && e.target === row) goToHit(m.id, n.id); };
+    return row;
+  });
+  if (!out.length) out.push(Object.assign(document.createElement('p'), { className: 'none', textContent: (rows.length ? 'Geen ' + (taskDone && !taskWhen ? '' : 'open ') + 'taken' + (taskWhen ? ` (${WHEN.find(w => w[0] === taskWhen)[1].toLowerCase()})` : '') + (terms.length ? ` met "${raw}"` : '') : 'Nog geen taken')
+    + (taskMap ? ' in deze mindmap.' : folder ? ' in deze map.' : '.') + (rows.length ? '' : ' Maak er een met "✓ Taak" onderin een mindmap.') }));
+  else { const n = list.filter(r => open(r.t)).length; out.unshift(Object.assign(document.createElement('p'), { className: 'none', textContent: `${n} open ${n === 1 ? 'taak' : 'taken'}` + (taskDone ? `, ${list.length - n} afgerond` : '') })); }
+  out.unshift(chips);
+  grid.replaceChildren(...out);
+  if ($('pTitles')) $('pTitles').hidden = true;
+  $('pHits')?.replaceChildren();
+}
 async function drawList() {
   const run = ++drawRun, grid = $('pGrid'), raw = $('pSearch').value.trim(), terms = fold(raw).split(/\s+/).filter(Boolean), q = terms.length > 0, cards = [], all = [];
   for (const it of await store.list()) { const m = await store.load(it.id); if (m) all.push(m); }
@@ -926,6 +1006,9 @@ async function drawList() {
   }
   // de pagina zelf kan nog even een oudere versie uit de cache zijn dan dit script: dan de balk hier aanmaken
   ($('pFolders') || $('pMsg').before(Object.assign(document.createElement('nav'), { id: 'pFolders' })) || $('pFolders')).replaceChildren(...bar);
+  const tv = cardView === 'tasks' && !picking;   // bij kiezen uit het overzicht (doorklikken) altijd kaarten
+  for (const [id, on] of [['pSort', !tv], ['pOpen', !tv], ['pTMap', tv], ['pTDone', tv]]) if ($(id)) $(id).hidden = !on;
+  if (tv) return drawTasks(all, terms, raw);
   const add = document.createElement('button');
   add.className = 'card new'; add.textContent = '+ Nieuwe mindmap' + (folder ? ` in "${leaf(folder)}"` : ''); add.onclick = newMap;
   if (!picking && !q) cards.push(add);   // tijdens zoeken alleen treffers
@@ -939,7 +1022,7 @@ async function drawList() {
     deadline: (a, b) => { const x = due.get(a.id) || '~', y = due.get(b.id) || '~'; return x < y ? -1 : x > y ? 1 : 0; },   // zonder deadline achteraan
   };
   all.sort((a, b) => by[sortBy](a, b) || last(a, b));
-  grid.classList.toggle('list', cardView === 'list');
+  grid.classList.toggle('list', cardView !== 'tiles'); grid.classList.remove('tasks');
   $('pView')?.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === cardView));
   $('pOpen')?.classList.toggle('on', onlyOpen);
   for (const m of all) {
@@ -985,7 +1068,7 @@ async function drawList() {
     };
     cards.push(card);
   }
-  if (onlyOpen && !cards.some(c => c.tagName === 'ARTICLE')) cards.push(Object.assign(document.createElement('p'), { className: 'none', textContent: 'Geen mindmaps met open Todoist-taken' + (q ? ' die bij je zoekopdracht passen.' : folder ? ' in deze map.' : '.') }));
+  if (onlyOpen && !cards.some(c => c.tagName === 'ARTICLE')) cards.push(Object.assign(document.createElement('p'), { className: 'none', textContent: 'Geen mindmaps met open taken' + (q ? ' die bij je zoekopdracht passen.' : folder ? ' in deze map.' : '.') }));
   grid.replaceChildren(...cards);
   // kopjes en inhoudelijke treffers onder de kaarten
   const head = $('pTitles') || grid.before(Object.assign(document.createElement('h2'), { id: 'pTitles', className: 'phead' })) || $('pTitles');
@@ -1177,16 +1260,20 @@ $('pSearch').oninput = drawList;
   order.append(...SORTS.map(([k, label]) => new Option(label, k))); order.value = sortBy;
   order.onchange = () => { sortBy = order.value; pref('sort', sortBy); drawList(); };
   seg.id = 'pView';
-  for (const [k, icon, label] of [['tiles', '▦', 'Tegels'], ['list', '☰', 'Lijst']]) {
+  for (const [k, icon, label] of [['tiles', '▦', 'Tegels'], ['list', '☰', 'Lijst'], ['tasks', '✓ Taken', 'Takenoverzicht']]) {
     const b = document.createElement('button');
     b.textContent = icon; b.title = label; b.setAttribute('aria-label', label); b.dataset.v = k;
     b.onclick = () => { cardView = k; pref('view', k); drawList(); };
     seg.append(b);
   }
   const only = document.createElement('button');
-  only.id = 'pOpen'; only.textContent = '☑ Open taken'; only.title = 'Alleen mindmaps met open Todoist-taken';
+  only.id = 'pOpen'; only.textContent = '☑ Open taken'; only.title = 'Alleen mindmaps met open taken';
   only.onclick = () => { onlyOpen = !onlyOpen; drawList(); };
-  $('pSearch').after(order, seg, only);
+  const tmap = document.createElement('select'), tdone = document.createElement('button');
+  tmap.id = 'pTMap'; tmap.title = 'Filter op mindmap'; tmap.setAttribute('aria-label', 'Filter op mindmap');
+  tmap.onchange = () => { taskMap = tmap.value; drawList(); };
+  tdone.id = 'pTDone'; tdone.textContent = 'Ook afgeronde'; tdone.onclick = () => { taskDone = !taskDone; drawList(); };
+  $('pSearch').after(order, tmap, seg, only, tdone);
 })();
 $('lLook').value = getLook();
 $('lLook').onchange = e => { try { localStorage.setItem('mm:look', e.target.value); } catch {} setLook(e.target.value); };
@@ -1746,7 +1833,7 @@ const files = (() => {
 /* ---------- Todoist. De koppeling (node.task) zit in de mindmap en synct mee; het token staat alleen op dit apparaat. ---------- */
 const fmtDue = d => new Date(d.length === 10 ? d + 'T00:00' : d).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' });
 const todoist = (() => {
-  const API = 'https://api.todoist.com/api/v1/', KEY = 'mm:todoist', PKEY = 'mm:todoist-project';
+  const API = 'https://api.todoist.com/api/v1/', KEY = 'mm:todoist', PKEY = 'mm:todoist-project', WKEY = 'mm:task-where';
   const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem(k) || ''; v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch {} return ''; };
   let projects = null, nodeId = null, busy = false, checking = false;
   const tok = () => ls(KEY);
@@ -1783,6 +1870,33 @@ const todoist = (() => {
     for (const p of projects || []) s.add(new Option(p.inbox_project ? 'Inbox' : p.name, p.id));
     if ([...s.options].some(o => o.value === ls(PKEY))) s.value = ls(PKEY);
   }
+  // Een taak kan in Todoist staan (task.id) of alleen in de mindmap (geen id): dan houdt de app zelf afgerond/deadline/prioriteit bij
+  let local = false;
+  function where() {   // keuzerij Todoist / alleen in de mindmap; hier opgebouwd zodat een oudere index.html uit de cache hem ook krijgt
+    if ($('kWhere')) return;
+    const row = document.createElement('div'); row.id = 'kWhere'; row.className = 'seg';
+    for (const [v, label] of [['todoist', 'In Todoist'], ['local', 'Alleen in mindmap']]) {
+      const b = document.createElement('button'); b.type = 'button'; b.dataset.v = v; b.textContent = label;
+      b.onclick = () => { if (v === 'todoist' && !tok()) { $('kMsg').textContent = 'Koppel eerst Todoist onder Instellingen (☰).'; return; } ls(WKEY, v); mode(v === 'local'); };
+      row.append(b);
+    }
+    const date = Object.assign(document.createElement('input'), { id: 'kDate', type: 'date' }), lab = document.createElement('label');
+    lab.id = 'kDateL'; lab.append('Deadline', date);
+    $('kNew').prepend(row); $('kDue').closest('label').after(lab);
+    const done = Object.assign(document.createElement('button'), { type: 'button', id: 'kDone' });
+    done.onclick = () => { const n = nodeId && info.get(nodeId)?.node; if (n?.task) change(() => { n.task.done = !n.task.done; }); close(); };
+    $('kCancel').before(done);
+  }
+  function mode(loc) {
+    local = loc; $('kMsg').textContent = '';
+    for (const b of $('kWhere').children) b.classList.toggle('on', (b.dataset.v === 'local') === loc);
+    $('kText').closest('label').hidden = $('kProj').closest('label').hidden = $('kDue').closest('label').hidden = loc;
+    $('kText').required = !loc; $('kDateL').hidden = !loc;
+    if (!loc && !projects) loadP();
+  }
+  async function loadP() {
+    try { $('kMsg').textContent = 'Projecten laden…'; projects = await loadProjects(); fillProjects(); $('kMsg').textContent = ''; } catch (e) { $('kMsg').textContent = explain(e); }
+  }
   function drawInfo() {
     const t = nodeId && info.get(nodeId)?.node.task; if (!t) return;
     $('kInfo').textContent = t.gone ? 'Deze taak bestaat niet meer in Todoist.' : t.done ? 'Afgerond in Todoist.' : 'Nog open' + (t.due ? ', deadline ' + fmtDue(t.due) : '') + '.';
@@ -1791,25 +1905,38 @@ const todoist = (() => {
   async function open() {
     commitEdit();
     const i = sel && info.get(sel); if (!i) return;
-    if (!tok()) { openDrawer(); $('tdTok').focus(); return; }
-    nodeId = sel; const t = i.node.task;
-    $('kNew').hidden = $('kMake').hidden = !!t; $('kHave').hidden = $('kUnlink').hidden = !t; $('kMsg').textContent = '';
+    where();
+    nodeId = sel; const t = i.node.task, mine = !!t && !t.id;   // mine: taak die alleen in de mindmap bestaat
+    $('kNew').hidden = !!t && !mine; $('kHave').hidden = !t || mine; $('kMake').hidden = !!t && !mine;
+    $('kUnlink').hidden = !t; $('kUnlink').textContent = mine ? 'Verwijder' : 'Ontkoppel';
+    $('kDone').hidden = !mine; $('kDone').textContent = t?.done ? 'Heropen' : 'Afgerond';
+    $('kMake').textContent = mine ? 'Bewaar' : 'Maak taak';
+    $('kWhere').hidden = mine; $('dlg').querySelector('h2').textContent = mine ? 'Taak in deze mindmap' : t ? 'Taak in Todoist' : 'Taak maken';
+    $('kMsg').textContent = '';
     $('dlg').hidden = false; $('shade').hidden = false;
-    if (t) { drawInfo(); await refresh(); return drawInfo(); }
-    $('kText').value = i.node.text; $('kDue').value = ''; $('kPrio').value = '1'; fillProjects();
-    if (!projects) try { $('kMsg').textContent = 'Projecten laden…'; projects = await loadProjects(); fillProjects(); $('kMsg').textContent = ''; } catch (e) { $('kMsg').textContent = explain(e); }
+    if (t && !mine) { drawInfo(); await refresh(); return drawInfo(); }
+    $('kText').value = i.node.text; $('kDue').value = ''; $('kDate').value = (t?.due || '').slice(0, 10); $('kPrio').value = String(t?.p || 1);
+    fillProjects();
+    mode(mine || !tok() || ls(WKEY) === 'local');
+    if (!tok() && !mine) $('kMsg').textContent = 'Todoist is niet gekoppeld op dit apparaat; de taak blijft in de mindmap.';
   }
   function close() { if ($('dlg').hidden) return; $('dlg').hidden = true; $('shade').hidden = true; nodeId = null; }
   async function make() {
     const content = $('kText').value.trim(), id = nodeId;
-    if (!content || busy || !id) return;
+    if (busy || !id) return;
+    if (local) {
+      const n = info.get(id)?.node, p = +$('kPrio').value, due = $('kDate').value || null;
+      if (n) change(() => { n.task = { ...(n.task && !n.task.id ? n.task : { done: false }), due }; p > 1 ? n.task.p = p : delete n.task.p; });
+      return close();
+    }
+    if (!content) return;
     busy = true; $('kMsg').textContent = 'Taak wordt aangemaakt…';
     try {
       const body = { content, description: 'Uit mindmap: ' + map.title, priority: +$('kPrio').value };
       if ($('kProj').value) { body.project_id = $('kProj').value; ls(PKEY, body.project_id); }
       if ($('kDue').value.trim()) { body.due_string = $('kDue').value.trim(); body.due_lang = 'nl'; }
       const t = await call('tasks', body), n = info.get(id)?.node;
-      if (n) change(() => { n.task = { id: t.id, done: false, due: t.due?.date || null }; });
+      if (n) change(() => { n.task = { id: t.id, done: false, due: t.due?.date || null }; if (t.priority > 1) n.task.p = t.priority; });
       close();
     } catch (e) { $('kMsg').textContent = explain(e); }
     busy = false;
@@ -1819,17 +1946,60 @@ const todoist = (() => {
     if (!tok() || !map || checking) return;
     checking = true;
     const mapId = map.id, todo = [], got = new Map();
-    for (const [id, i] of info) if (i.node.task && !i.node.task.gone && todo.length < 40) todo.push([id, i.node.task.id]);
+    for (const [id, i] of info) if (i.node.task?.id && !i.node.task.gone && todo.length < 40) todo.push([id, i.node.task.id]);
     try { for (const [, tid] of todo) got.set(tid, await call('tasks/' + encodeURIComponent(tid))); } catch {}
     checking = false;
     if (!map || map.id !== mapId) return;
     let changed = false;
     for (const [id, tid] of todo) {
       const t = info.get(id)?.node.task; if (!t || t.id !== tid || !got.has(tid)) continue;
-      const r = got.get(tid), next = !r || r.is_deleted ? { gone: true } : { done: !!r.checked, due: r.due?.date || null };
-      for (const k in next) if ((t[k] ?? null) !== (next[k] ?? null)) { t[k] = next[k]; changed = true; }
+      const r = got.get(tid), next = !r || r.is_deleted ? { gone: true } : { done: !!r.checked, due: r.due?.date || null, p: r.priority > 1 ? r.priority : null };
+      for (const k in next) if ((t[k] ?? null) !== (next[k] ?? null)) { next[k] === null ? delete t[k] : t[k] = next[k]; changed = true; }
     }
     if (changed) { touch(); render(); }
+  }
+  // Alle gekoppelde taken in alle mindmaps bijwerken (voor het takenoverzicht). Eén lijst van open taken; wat daar niet in staat is
+  // afgerond of verwijderd, en alleen die worden los opgevraagd (die waren nog open, dus dat zijn er weinig).
+  let lastAll = 0;
+  async function syncAll(maps) {
+    if (!tok() || checking || Date.now() - lastAll < 60000) return false;
+    const want = [];
+    for (const m of maps) (function walk(n) { if (n.task?.id && !n.task.gone) want.push([m, n]); n.children.forEach(walk); })(m.root);
+    if (!want.length) return false;
+    checking = true; lastAll = Date.now();
+    const active = new Map(), got = new Map();
+    try {
+      const ids = [...new Set(want.map(w => w[1].task.id))];
+      const page = async q => {   // alle pagina's van een lijst open taken
+        let cursor = '';
+        do {
+          const d = await call('tasks?limit=200' + q + (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''));
+          for (const t of Array.isArray(d) ? d : d?.results || []) active.set(String(t.id), t);
+          cursor = Array.isArray(d) ? '' : d?.next_cursor || '';
+        } while (cursor);
+      };
+      try { for (let i = 0; i < ids.length; i += 100) await page('&ids=' + encodeURIComponent(ids.slice(i, i + 100).join(','))); }
+      catch (e) { if (e.status !== 400) throw e; active.clear(); await page(''); }   // filter op ids niet geaccepteerd: alle open taken
+      let n = 0;
+      for (const [, node] of want) {
+        const id = String(node.task.id);
+        if (active.has(id) || node.task.done || got.has(id) || n >= 40) continue;
+        got.set(id, await call('tasks/' + encodeURIComponent(id))); n++;
+      }
+    } catch { checking = false; return false; }   // niet bereikbaar: over een minuut opnieuw
+    checking = false;
+    const dirty = new Set();
+    for (const [m, node] of want) {
+      const t = node.task, id = String(t.id), r = active.get(id) || got.get(id);
+      if (!active.has(id) && !got.has(id)) continue;   // al afgerond en niet heropend, of niet opgevraagd
+      const next = !r || r.is_deleted ? { gone: true } : { done: !!r.checked, due: r.due?.date || null, p: r.priority > 1 ? r.priority : null };
+      for (const k in next) if ((t[k] ?? null) !== (next[k] ?? null)) { next[k] === null ? delete t[k] : t[k] = next[k]; dirty.add(m); }
+    }
+    for (const m of dirty) {
+      if (map?.id === m.id && map !== m) continue;   // open mindmap is een ander object: die werkt refresh() zelf bij
+      m.updated = Date.now(); await store.save(m);
+    }
+    return dirty.size > 0;
   }
   $('tTask').onclick = open;
   $('kCancel').onclick = close;
@@ -1843,7 +2013,7 @@ const todoist = (() => {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
   setInterval(() => { if (!document.hidden) refresh(); }, 300000);
   drawAcct();
-  return { refresh, close };
+  return { refresh, close, syncAll, on: () => !!tok() };
 })();
 
 /* ---------- Cloud-sync (Supabase). Lokaal blijft leidend voor snelheid en offline; per mindmap wint de laatste wijziging. ---------- */
