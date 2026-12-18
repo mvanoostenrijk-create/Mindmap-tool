@@ -495,8 +495,12 @@ function pinchState() {
 canvas.addEventListener('pointermove', e => {
   if (!pts.has(e.pointerId) || !g) return;
   pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  if (g.held) return;   // contextmenu staat open: niet meer slepen
   const dx = e.clientX - g.x0, dy = e.clientY - g.y0;
+  if (g.held) {   // contextmenu kwam op onder de vinger: blijft staan, tenzij je doorschuift; dan dicht en gewoon slepen (zoals op iOS)
+    const free = (g.type === 'node' && g.id !== map.root.id) || g.type === 'item' || g.type === 'size';
+    if (!free || Math.hypot(dx, dy) < 12) return;
+    ctx.close(); g.held = false;
+  }
   if (g.type === 'pinch' && pts.size >= 2) {
     const p = pinchState();
     view.x += p.cx - g.cx; view.y += p.cy - g.cy;

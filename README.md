@@ -60,7 +60,7 @@ De titel van een mindmap is de tekst van het middelste blok.
 | Ongedaan maken | Ctrl+Z | ↶ |
 | Opnieuw uitvoeren | Ctrl+Y of Ctrl+Shift+Z | ↷ |
 
-**Verplaatsen:** sleep een tak naar een andere tak. Loslaten op het midden van een tak maakt er een subtak van; loslaten op de boven- of onderrand zet hem ervoor of erna. Sleep je een tak naar de linker- of rechterhelft van het midden, dan komt hij aan die kant.
+**Verplaatsen:** sleep een tak naar een andere tak. Loslaten op het midden van een tak maakt er een subtak van; loslaten op de boven- of onderrand zet hem ervoor of erna. Sleep je een tak naar de linker- of rechterhelft van het midden, dan komt hij aan die kant. Op de iPad mag je de vinger eerst even vasthouden: komt het contextmenu op, schuif dan gewoon door; het menu verdwijnt en de tak gaat mee.
 
 **Beeld:** sleep de achtergrond om te schuiven. Zoom met het scrollwiel, met twee vingers, of met − en +. De knop ⤢ maakt de hele mindmap passend.
 
