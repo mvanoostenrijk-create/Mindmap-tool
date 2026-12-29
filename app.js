@@ -45,6 +45,7 @@ const store = (() => {
     },
     async remove(id, quiet) {
       try { await idb.del(id); } catch {}
+      versions.wipe(id);
       del(K + 'map:' + id); set(K + 'index', JSON.stringify(idx().filter(x => x.id !== id)));
       if (!quiet) { const g = this.gone(); g[id] = Date.now(); this.setGone(g); cloud.kick(); }
     },
@@ -200,8 +201,8 @@ function touch() {
   saveTimer = setTimeout(flush, 300);
 }
 function flush() { clearTimeout(saveTimer); saveTimer = 0; if (map) { store.keep(map); store.save(map); } }
-const snapshot = () => JSON.stringify({ root: map.root, links: map.links || [], items: map.items || [] });
-function snap() { undo.push(snapshot()); if (undo.length > 100) undo.shift(); redo = []; }
+const snapshot = () => JSON.stringify({ root: map.root, links: map.links || [], items: map.items || [], theme: map.theme || {} });
+function snap() { versions.auto(); undo.push(snapshot()); if (undo.length > 100) undo.shift(); redo = []; }
 function change(fn) { snap(); fn(); touch(); render(); }
 function timeTravel(from, to) {
   if (!from.length) return;
@@ -686,7 +687,7 @@ function nav(key) {
 
 document.addEventListener('keydown', e => {
   if (['Enter', 'Tab'].includes(e.key) && !e.target.closest('#fmt')) format.closePart();   // los onderdeel nog open: Enter en Tab gaan gewoon over de tak
-  if (!map || isHome() || $('drawer').classList.contains('open') || !$('dlg').hidden || !$('fmt').hidden || e.target.matches('input,select,textarea') && e.target.offsetParent) { if (e.key === 'Escape') { closeDrawer(); todoist.close(); format.close(); if (picking) endPick(); } return; }
+  if (!map || isHome() || versions.isOpen() || $('drawer').classList.contains('open') || !$('dlg').hidden || !$('fmt').hidden || e.target.matches('input,select,textarea') && e.target.offsetParent) { if (e.key === 'Escape') { closeDrawer(); todoist.close(); format.close(); versions.close(); if (picking) endPick(); } return; }
   if (editing) {
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); commitEdit(); keysBack(); }
     else if (e.key === 'Escape') { e.preventDefault(); commitEdit(true); keysBack(); }
@@ -770,9 +771,9 @@ async function openMap(m, keepTrail) {
   map = m; undo = []; redo = []; sel = m.root.id;
   for (const el of [...els.values(), ...iels.values()]) el.remove();
   els.clear(); iels.clear();
-  store.setLast(m.id); markOpened(m.id);
+  store.setLast(m.id); markOpened(m.id); versions.add(m);
   document.body.classList.remove('home');
-  selLink = linking = selItem = null; mini.hide(); finder.close();
+  selLink = linking = selItem = null; mini.hide(); finder.close(); versions.close();
   if (location.hash !== '#m=' + m.id) history.pushState(null, '', '#m=' + m.id);
   render(); fit();
   todoist.refresh();
@@ -898,7 +899,7 @@ async function splitOff() {
 }
 document.addEventListener('paste', () => clearTimeout(pasteTimer), true);
 document.addEventListener('paste', e => {   // adres van een mindmap of een gekopieerde tak plakken (Ctrl+V) zonder dat je in een tekstveld staat
-  if (!map || isHome() || editing || !$('fmt').hidden || !$('dlg').hidden || e.target.closest?.('input,textarea,select,[contenteditable="true"],[contenteditable="plaintext-only"]')) return;
+  if (!map || isHome() || editing || versions.isOpen() || !$('fmt').hidden || !$('dlg').hidden || e.target.closest?.('input,textarea,select,[contenteditable="true"],[contenteditable="plaintext-only"]')) return;
   const to = mapIdOf(e.clipboardData?.getData('text') || '');
   if (to) { e.preventDefault(); return pasteMap(to); }
   const b = branch.get(); if (!b) return;
@@ -1425,6 +1426,7 @@ $('pImp').onclick = () => $('pFile').click();
 $('pFile').onchange = e => { const l = [...e.target.files]; e.target.value = ''; if (l.length) importFiles(l); };
 
 function showPortal() {
+  versions.close();
   commitEdit(); flush();
   document.body.classList.add('home'); document.title = 'Mijn mindmaps';
   if (location.hash) history.pushState(null, '', location.pathname + location.search);
@@ -1473,7 +1475,7 @@ $('lLook').onchange = e => { try { localStorage.setItem('mm:look', e.target.valu
 function openDrawer() { commitEdit(); flush(); $('drawer').classList.add('open'); $('shade').hidden = false; }
 function closeDrawer() { $('drawer').classList.remove('open'); $('shade').hidden = true; }
 $('bMenu').onclick = openDrawer;
-$('shade').onclick = () => { closeDrawer(); todoist.close(); format.close(); };
+$('shade').onclick = () => { closeDrawer(); todoist.close(); format.close(); versions.close(); };
 $('dExport').onclick = () => deliver(new Blob([JSON.stringify(map, null, 1)], { type: 'application/json' }), fileBase() + '.mindmap.json');
 
 /* ---------- Exporteren: afbeelding (PNG), PDF en tekst (Markdown). Altijd licht thema; ingeklapte takken blijven ingeklapt in beeld. ---------- */
@@ -1841,7 +1843,7 @@ const format = (() => {
       change(() => { if (note) n.note = note; else delete n.note; if (link) n.link = link; else delete n.link; if (relink) setJump(n, to.id, to.spot); });
     $('fmt').hidden = true; $('shade').hidden = true; id = null; keysBack();
   }
-  const setTheme = () => { map.theme = { style: $('fStyle').value, edge: $('fEdge').value, palette: $('fPal').value }; touch(); render(); draw(); };
+  const setTheme = () => { change(() => { map.theme = { style: $('fStyle').value, edge: $('fEdge').value, palette: $('fPal').value }; }); draw(); };
   $('fStyle').onchange = $('fEdge').onchange = $('fPal').onchange = setTheme;
   $('tFmt').onclick = open;
   $('fmt').onsubmit = e => { e.preventDefault(); close(); };
@@ -2077,6 +2079,75 @@ const media = (() => {
   return { reset };
 })();
 
+/* ---------- Versiegeschiedenis: eerdere standen per mindmap, alleen op dit apparaat (IndexedDB: 'v:<id>' = lijst, 'v:<id>:<tijdstip>' = de mindmap zelf) ---------- */
+const versions = (() => {
+  const EVERY = 10 * 60e3, last = {};   // tijdens het werken hooguit één versie per 10 minuten
+  let queue = Promise.resolve(), box = null, picked = null, run = 0;
+  const day = t => new Date(t).toDateString();
+  // De nieuwste 20 blijven allemaal; van oudere standen alleen de laatste van elke dag, samen maximaal 60
+  function thin(l) {
+    const seen = new Set(), keep = l.filter((v, k) => { const d = day(v.updated), first = !seen.has(d); seen.add(d); return k < 20 || first; }).slice(0, 60);
+    return [keep, l.filter(v => !keep.includes(v))];
+  }
+  function add(m, why = '') {   // m wordt meteen gekopieerd; opslaan gebeurt na elkaar op de achtergrond
+    if (!m?.root || pristine(m)) return queue;
+    const data = copyOf(m), id = m.id; last[id] = Date.now();
+    return queue = queue.then(async () => {
+      const l = await idb.get('v:' + id) || [];
+      if (l.some(v => v.updated === data.updated)) return;   // deze stand is al bewaard
+      const at = Math.max(Date.now(), ...l.map(v => v.at + 1)); await idb.set('v:' + id + ':' + at, data);
+      l.push({ at, updated: data.updated, why, n: countAll(data.root) }); l.sort((a, b) => b.updated - a.updated);
+      const [keep, drop] = thin(l); await idb.set('v:' + id, keep);
+      for (const v of drop) await idb.del('v:' + id + ':' + v.at);
+    }).catch(e => console.warn('versie', e));
+  }
+  const auto = () => { if (map && Date.now() - (last[map.id] || 0) > EVERY) add(map); };   // vlak vóór een wijziging: de stand tot nu toe
+  const wipe = id => queue = queue.then(async () => { for (const v of await idb.get('v:' + id) || []) await idb.del('v:' + id + ':' + v.at); await idb.del('v:' + id); }).catch(() => {});
+  const mk = (tag, cls, text) => { const d = document.createElement(tag); if (cls) d.className = cls; if (text) d.textContent = text; if (tag === 'button') d.type = 'button'; return d; };
+  const texts = m => { const o = new Map(); eachNode(m.root, n => o.set(n.id, n.text)); return o; };
+  const some = l => l.slice(0, 5).map(t => '"' + short(t) + '"').join(', ') + (l.length > 5 ? ` en nog ${l.length - 5}` : '');
+  function diff(old) {   // wat verandert er als je deze stand terugzet?
+    const a = texts(old), b = texts(map), back = [], away = [], other = [];
+    for (const [id, t] of a) if (!b.has(id)) back.push(t); else if (b.get(id) !== t) other.push(t);
+    for (const [id, t] of b) if (!a.has(id)) away.push(t);
+    return [back.length && 'Komt terug: ' + some(back), away.length && 'Verdwijnt: ' + some(away), other.length && 'Andere tekst: ' + some(other)].filter(Boolean);
+  }
+  function restore(old) {
+    add(map, 'vóór terugzetten'); close();
+    change(() => { Object.assign(map, copyOf({ root: old.root, links: old.links || [], items: old.items || [], theme: old.theme || {} })); index(); selItem = selLink = linking = null; sel = map.root.id; });
+    fit(); todoist.refresh(); say('Eerdere versie teruggezet. Met ↶ maak je dat ongedaan.');
+  }
+  async function pick(v, id, btn) {
+    const now = ++run, old = await idb.get('v:' + id + ':' + v.at).catch(() => null); if (now !== run || map?.id !== id) return;
+    box.querySelectorAll('.vlist button').forEach(b => b.classList.toggle('on', b === btn));
+    picked = old; const view = box.querySelector('.vview'); view.hidden = false; box.querySelector('.primary').hidden = !old;
+    if (!old) return view.replaceChildren(mk('p', '', 'Deze versie kon niet worden gelezen.'));
+    const pic = mk('div', 'thumb'), what = diff(old); pic.innerHTML = miniSvg(old);
+    view.replaceChildren(pic, ...(what.length ? what : ['Dezelfde takken en teksten; alleen opmaak, volgorde of notities kunnen anders zijn.']).map(t => mk('p', '', t)));
+  }
+  async function open() {
+    commitEdit(); flush(); closeDrawer(); if (!map) return;
+    const id = map.id; await queue; const l = await idb.get('v:' + id).catch(() => null) || []; if (map?.id !== id) return;
+    if (!box) { box = mk('div', 'dlg'); box.id = 'vers'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Eerdere versies'); document.body.append(box); }
+    picked = null; run++;
+    const list = mk('div', 'vlist'), view = mk('div', 'vview'), row = mk('div', 'row'), shut = mk('button', '', 'Sluiten'), go = mk('button', 'primary', 'Zet terug'); view.hidden = go.hidden = true;
+    let d = '';
+    for (const v of l.filter(v => v.updated !== map.updated)) {
+      const t = new Date(v.updated), name = t.toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' });
+      if (name !== d) list.append(mk('b', '', d = name));
+      const b = mk('button', '', t.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })); b.append(mk('small', '', `${v.n} takken${v.why ? ' · ' + v.why : ''}`)); b.onclick = () => pick(v, id, b); list.append(b);
+    }
+    if (!list.children.length) list.append(mk('p', '', 'Er zijn nog geen eerdere versies. De app bewaart er vanzelf een als je de mindmap opent en terwijl je eraan werkt.'));
+    shut.onclick = close; go.onclick = () => picked && restore(picked); row.append(shut, go);
+    box.replaceChildren(mk('h2', '', 'Eerdere versies'), mk('p', '', 'Bewaard op dit apparaat. Tik op een versie om te zien wat er verandert.'), list, view, row);
+    box.hidden = false; $('shade').hidden = false; shut.focus();
+  }
+  function close() { if (!isOpen()) return; box.hidden = true; $('shade').hidden = true; picked = null; run++; keysBack(); }
+  const isOpen = () => !!box && !box.hidden;
+  const b = mk('button', '', 'Eerdere versies'); b.id = 'dVers'; b.onclick = open; $('xPng').parentElement.append(b);
+  return { add, auto, wipe, open, close, isOpen };
+})();
+
 /* ---------- Claude denkt mee. Rechtstreeks vanuit de browser naar de Claude API met de eigen sleutel van de gebruiker. ---------- */
 const claude = (() => {
   const turns = [];   // {q, a} van dit gesprek; elke aanvraag is één losstaand bericht met de actuele mindmap erin
@@ -2086,7 +2157,7 @@ const claude = (() => {
     properties: {
       reply: { type: 'string' },
       actions: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['op', 'id', 'parent', 'text'],
-        properties: { op: { type: 'string', enum: ['add', 'rename', 'move', 'delete', 'note'] }, id: { type: 'string' }, parent: { type: 'string' }, text: { type: 'string' } } } }
+        properties: { op: { type: 'string', enum: ['add', 'rename', 'move', 'delete', 'note', 'color', 'style', 'frame', 'icon', 'theme'] }, id: { type: 'string' }, parent: { type: 'string' }, text: { type: 'string' } } } }
     }
   };
   const SYSTEM = `Je denkt mee met iemand die een mindmap opbouwt in een eigen mindmap-app, en je kunt de mindmap ook aanpassen. Je krijgt de mindmap als ingesprongen lijst; elke tak begint met een id tussen blokhaken, zoals [n12]. [n0] is het midden.
@@ -2099,6 +2170,13 @@ Wijzigingen zet je in "actions". De gebruiker ziet ze als lijst met vinkjes en v
 - move: "id" van een bestaande tak, "parent" het id van de nieuwe bovenliggende tak. Subtakken verhuizen mee.
 - delete: "id" van een bestaande tak. Subtakken verdwijnen mee, dus verplaats eerst wat bewaard moet blijven.
 - note: "id" van een tak, "text" de notitie (een lege tekst haalt de notitie weg).
+- color: "id" van een tak (niet het midden), "text" een nummer van 1 tot en met 8 uit het kleurenschema dat bovenaan staat. De subtakken zonder eigen kleur nemen die kleur over.
+- style: "id" van een tak, "text" een of meer kenmerken als naam=waarde, gescheiden door puntkomma's, bijvoorbeeld "vlak=#fff3bf; vorm=pil; vet=ja". Geldt alleen voor die ene tak. Kenmerken: vlak, rand, lijn en tekst (een kleur als #rrggbb; rand mag ook geen zijn), vorm (rond, recht, pil, ovaal, lijn), vet en cursief (ja, nee), grootte (klein, groot). De waarde standaard haalt een kenmerk weg.
+- frame: "id" van een tak (niet het midden), "text" een kleur als #rrggbb voor een kader om die tak met al zijn subtakken; een lege tekst haalt het kader weg.
+- icon: "id" van een tak, "text" één emoji; een lege tekst haalt het icoon weg.
+- theme: voor de hele mindmap, "id" leeg, "text" zoals "stijl=gevuld; lijnen=boog; kleuren=oceaan". Stijl: omlijnd, gevuld, minimaal. Lijnen: boog, recht, haaks. Kleuren: kleurrijk, oceaan, aarde, grijs.
+
+Opmaak pas je alleen aan als de gebruiker om kleur, opmaak, iconen of uiterlijk vraagt. Geef kleur dan betekenis: takken die bij elkaar horen krijgen dezelfde kleur, en alleen wat aandacht verdient krijgt een afwijkend vlak, een kader of een icoon. Kies voor de hoofdtakken "color" en doe het met zo min mogelijk acties. Zorg dat tekst leesbaar blijft op het vlak. Zeg in "reply" wat de kleuren betekenen.
 
 Schrijf takteksten in de stijl van de bestaande takken: kort, meestal een paar woorden. Stel niets voor wat er al staat, en verwijder alleen als de gebruiker daarom vraagt of als het duidelijk dubbel is. Het midden kun je hernoemen maar niet verplaatsen of verwijderen. Vraagt de gebruiker alleen om uitleg of advies, laat "actions" dan leeg.`;
 
@@ -2106,11 +2184,41 @@ Schrijf takteksten in de stijl van de bestaande takken: kort, meestal een paar w
     const ids = new Map(); let text = '', k = 0, picked = '';
     (function walk(n, depth) {
       const id = 'n' + k++; ids.set(id, n.id);
-      text += '  '.repeat(depth) + `- [${id}] ${n.text.replace(/\s*\n\s*/g, ' ')}` + (n.prio ? ` (prioriteit ${n.prio})` : '') + (n.note ? ` (notitie: ${n.note.replace(/\s*\n\s*/g, ' ')})` : '') + '\n';
+      text += '  '.repeat(depth) + `- [${id}] ${n.text.replace(/\s*\n\s*/g, ' ')}` + (n.prio ? ` (prioriteit ${n.prio})` : '') + (n.note ? ` (notitie: ${n.note.replace(/\s*\n\s*/g, ' ')})` : '') + dress(n, depth) + '\n';
       if (n.id === sel) picked = `[${id}] ${n.text}`;
       n.children.forEach(c => walk(c, depth + 1));
     })(map.root, 0);
+    const t = theme(), name = Object.keys(PALETTES).find(k => PALETTES[k] === t.pal);
+    text = `Thema: stijl=${t.style}; lijnen=${t.edge}; kleuren=${name}. Kleurenschema: ${t.pal.c.map((c, k) => k + 1 + ' ' + c).join(', ')}.\n` + text;
     return { ids, text, picked };
+  }
+  // Opmaak heen en terug als leesbare tekst: 'vlak=#fff3bf; vorm=pil; vet=ja'
+  const WORD = { vlak: 'fill', rand: 'edge', lijn: 'line', tekst: 'ink', vorm: 'shape', vet: 'b', cursief: 'i', grootte: 'size' };
+  const pairs = s => (s || '').split(';').map(p => p.split('=').map(x => x.trim().toLowerCase())).filter(p => p.length === 2 && p[1]);
+  function dress(n, depth) {
+    const l = n.look || {}, out = Object.entries(WORD).filter(([, k]) => l[k] !== undefined).map(([w, k]) => w + '=' + (l[k] === true ? 'ja' : l[k] === false ? 'nee' : l[k]));
+    if (depth && n.color !== undefined) out.unshift('kleur ' + (n.color % COLORS.length + 1));
+    if (n.icon) out.push('icoon ' + n.icon); if (n.frame) out.push('kader ' + n.frame);
+    return out.length ? ` (opmaak: ${out.join('; ')})` : '';
+  }
+  function styleOf(s) {   // alleen geldige kenmerken; undefined = kenmerk weghalen
+    const out = {};
+    for (const [w, v] of pairs(s)) {
+      const k = WORD[w]; if (!k) continue;
+      if (v === 'standaard') out[k] = undefined;
+      else if (['fill', 'edge', 'line', 'ink'].includes(k)) { if (hex(v) || k === 'edge' && v === 'geen') out[k] = v; }
+      else if (k === 'shape') { if (['rond', 'recht', 'pil', 'ovaal', 'lijn'].includes(v)) out[k] = v; }
+      else if (k === 'size') { if (['klein', 'groot'].includes(v)) out[k] = v; }
+      else if (v === 'ja' || v === 'nee') out[k] = v === 'ja' || (k === 'i' ? undefined : false);
+    }
+    return Object.keys(out).length ? out : null;
+  }
+  function themeOf(s) {
+    const o = Object.fromEntries(pairs(s)), out = {};
+    if (['omlijnd', 'gevuld', 'minimaal'].includes(o.stijl)) out.style = o.stijl;
+    if (['boog', 'recht', 'haaks'].includes(o.lijnen)) out.edge = o.lijnen;
+    if (Object.hasOwn(PALETTES, o.kleuren || '')) out.palette = o.kleuren;
+    return Object.keys(out).length ? out : null;
   }
   async function call(content) {
     const r = await fetch('https://api.anthropic.com/v1/messages', {
@@ -2139,6 +2247,7 @@ Schrijf takteksten in de stijl van de bestaande takken: kort, meestal een paar w
   const el = (tag, cls, text) => { const x = document.createElement(tag); if (cls) x.className = cls; if (text) x.textContent = text; return x; };
   // Voert de aangevinkte acties uit als één stap (één keer Ctrl+Z maakt alles ongedaan). Ongeldige acties worden overgeslagen.
   function apply(list, ids) {
+    versions.add(map, 'vóór Claude');
     const made = new Map(); let n = 0;
     const find = id => made.get(id) || info.get(ids.get(id))?.node;
     const adopt = (p, c) => {
@@ -2148,11 +2257,16 @@ Schrijf takteksten in de stijl van de bestaande takken: kort, meestal een paar w
     change(() => {
       for (const a of list) {
         index();
+        if (a.op === 'theme') { const x = themeOf(a.text); if (x) { map.theme = { ...map.theme, ...x }; n++; } continue; }
         const p = find(a.parent), t = a.op === 'add' ? null : find(a.id), up = t && info.get(t.id)?.parent;
         if (a.op === 'add') { if (!p || !a.text) continue; const c = { id: uid(), text: a.text, children: [] }; adopt(p, c); made.set(a.id, c); }
         else if (!t) continue;
         else if (a.op === 'rename') { if (!a.text) continue; t.text = a.text; }
         else if (a.op === 'note') { if (a.text) t.note = a.text; else delete t.note; }
+        else if (a.op === 'color') { const k = +a.text; if (!up || !Number.isInteger(k) || k < 1 || k > 8) continue; t.color = k - 1; }
+        else if (a.op === 'style') { const x = styleOf(a.text); if (!x) continue; const l = Object.fromEntries(Object.entries({ ...t.look, ...x }).filter(e => e[1] !== undefined)); if (Object.keys(l).length) t.look = l; else delete t.look; }
+        else if (a.op === 'frame') { if (!up || a.text && !hex(a.text)) continue; if (a.text) t.frame = a.text; else delete t.frame; }
+        else if (a.op === 'icon') { if (a.text && !(/\p{Extended_Pictographic}/u.test(a.text) && a.text.length < 16)) continue; if (a.text) t.icon = a.text; else delete t.icon; }
         else if (a.op === 'delete') { if (!up) continue; up.children.splice(up.children.indexOf(t), 1); }
         else if (a.op === 'move') { if (!up || !p || p === t || isInside(p.id, t.id)) continue; up.children.splice(up.children.indexOf(t), 1); adopt(p, t); }
         else continue;
@@ -2183,10 +2297,17 @@ Schrijf takteksten in de stijl van de bestaande takken: kort, meestal een paar w
           : a.op === 'rename' ? ['Hernoem: ' + name(a.id), 'wordt: ' + a.text]
           : a.op === 'move' ? ['Verplaats: ' + name(a.id), 'naar: ' + name(a.parent)]
           : a.op === 'delete' ? ['Verwijder: ' + name(a.id), kids(a.id) ? 'inclusief ' + kids(a.id) + ' subtakken' : 'geen subtakken']
+          : a.op === 'color' ? ['Kleur: ' + name(a.id), 'kleur ' + a.text + ', ook voor de subtakken']
+          : a.op === 'style' ? ['Opmaak: ' + name(a.id), a.text]
+          : a.op === 'frame' ? ['Kader: ' + name(a.id), a.text ? 'om de tak met subtakken' : '(kader weghalen)']
+          : a.op === 'icon' ? ['Icoon: ' + name(a.id), a.text || '(icoon weghalen)']
+          : a.op === 'theme' ? ['Thema van de hele mindmap', a.text]
           : ['Notitie bij: ' + name(a.id), a.text || '(notitie weghalen)'];
         for (const a of acts) {
           const l = el('label', a.op === 'delete' ? 'del' : ''), c = el('input'), [main, sub] = say(a);
           c.type = 'checkbox'; c.checked = true; c.value = a.k; l.append(c, el('span', '', main), el('small', '', sub)); box.append(l);
+          const tint = a.op === 'color' ? COLORS[a.text - 1] : a.op === 'frame' ? hex(a.text) : a.op === 'style' ? hex(styleOf(a.text)?.fill) : '';
+          if (tint) { const dot = el('i', 'dot'); dot.style.background = tint; l.children[1].prepend(dot); }
         }
         const b = el('button', 'primary', 'Voer geselecteerde uit'); b.type = 'button';
         b.onclick = () => {
@@ -2204,6 +2325,8 @@ Schrijf takteksten in de stijl van de bestaande takken: kort, meestal een paar w
   $('aiQ').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ask($('aiQ').value); } };
   $('aiKids').onclick = () => ask('Voeg subtakken toe bij de geselecteerde tak. Als er geen tak geselecteerd is, voeg dan hoofdtakken toe.');
   $('aiGaps').onclick = () => ask('Wat ontbreekt er nog in deze mindmap? Voeg de belangrijkste aanvullingen toe.');
+  const paint = el('button', '', 'Kleur en opmaak'); paint.type = 'button'; paint.id = 'aiPaint'; $('aiTidy').after(paint);
+  paint.onclick = () => ask('Maak deze mindmap overzichtelijker met kleur en opmaak. Verander de tekst en de structuur niet.');
   $('aiTidy').onclick = () => ask('Verbeter de structuur van deze mindmap: verplaats, hernoem of voeg samen waar dat de opbouw duidelijker maakt, en licht kort toe waarom.');
   return {};
 })();
@@ -2481,8 +2604,9 @@ const cloud = (() => {
   async function pull(id) {
     const m = ok(await table().select('data').eq('id', id).single()).data;
     if (!m?.root) return;
-    if (map?.id !== id) return store.save(m, true);
+    if (map?.id !== id) { const was = await store.load(id); if (was) await versions.add(was, 'vóór synchronisatie'); return store.save(m, true); }
     if (editing || saveTimer) return;            // hier wordt net gewerkt: volgende ronde opnieuw bekijken
+    versions.add(map, 'vóór synchronisatie');
     await store.save(m, true); replaceMap(m);
   }
   async function dropLocal(id) {
