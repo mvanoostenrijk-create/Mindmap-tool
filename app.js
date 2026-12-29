@@ -68,6 +68,9 @@ const $ = id => document.getElementById(id);
   l.append($('bHome'), $('bMenu'), $('title'), $('bSync'), find); r.append($('bUndo'), $('bRedo'), $('bOut'), $('bIn'), $('bFit')); $('top').append(l, r);
   for (const b of ['tFmt', 'tLink', 'tTask', 'tDel']) $(b).className = 'alt';   // staan in de balk bij de tak en achter Meer
 }
+// Toetsen terug naar de mindmap. Safari (iPad) laat de focus in een verborgen of ander veld staan en stuurt Enter en Tab daar dan heen; daarom zetten we hem bewust op het doek.
+$('canvas').tabIndex = -1;
+const keysBack = () => { if (!document.body.classList.contains('home')) $('canvas').focus({ preventScroll: true }); };
 const KEY = /Mac|iP(ad|hone|od)/.test(navigator.platform) ? { mod: '⌘', alt: '⌥⇧' } : { mod: 'Ctrl+', alt: 'Alt+Shift+' };
 const canvas = $('canvas'), world = $('world'), edges = $('edges'), ghost = $('ghost');
 const PALETTES = {
@@ -490,6 +493,7 @@ canvas.addEventListener('pointerdown', e => {
   if (e.pointerType === 'mouse' && e.button !== 0) return;
   const nodeEl = e.target.closest('.node'), itemEl = e.target.closest('.item');
   if (editing) { if ((nodeEl || itemEl)?.dataset.id === editing) return; commitEdit(); }
+  keysBack();
   if (e.target.closest('.tog')) return;
   const hit = e.target.closest('[data-link]');
   if (hit) { linking = null; sel = selItem = null; selLink = hit.dataset.link; render(); return; }
@@ -654,10 +658,11 @@ function nav(key) {
 }
 
 document.addEventListener('keydown', e => {
-  if (!map || isHome() || $('drawer').classList.contains('open') || !$('dlg').hidden || !$('fmt').hidden || e.target.matches('input,select,textarea')) { if (e.key === 'Escape') { closeDrawer(); todoist.close(); format.close(); if (picking) endPick(); } return; }
+  if (['Enter', 'Tab'].includes(e.key) && !e.target.closest('#fmt')) format.closePart();   // los onderdeel nog open: Enter en Tab gaan gewoon over de tak
+  if (!map || isHome() || $('drawer').classList.contains('open') || !$('dlg').hidden || !$('fmt').hidden || e.target.matches('input,select,textarea') && e.target.offsetParent) { if (e.key === 'Escape') { closeDrawer(); todoist.close(); format.close(); if (picking) endPick(); } return; }
   if (editing) {
-    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); commitEdit(); }
-    else if (e.key === 'Escape') { e.preventDefault(); commitEdit(true); }
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); commitEdit(); keysBack(); }
+    else if (e.key === 'Escape') { e.preventDefault(); commitEdit(true); keysBack(); }
     else if (e.key === 'Tab') { e.preventDefault(); const id = editing; commitEdit(); if (info.has(id)) addChild(id); }
     return;
   }
@@ -667,7 +672,7 @@ document.addEventListener('keydown', e => {
     if (f) { e.preventDefault(); ctx.close(); mini.hide(); return f(); }
   }
   if (mod && !e.altKey && low === 'f') { e.preventDefault(); return finder.open(); }
-  if (!mod && !e.altKey && k !== 'Shift') mini.hide();   // verder met het toetsenbord: balk uit de weg
+  if (!mod && !e.altKey && k !== 'Shift') { mini.hide(); ctx.close(); }   // verder met het toetsenbord: balk uit de weg
   if (mod && !e.altKey && !e.shiftKey && (low === 'c' || low === 'x') && sel && getSelection().isCollapsed) { e.preventDefault(); return copyBranch(low === 'x'); }
   if (mod && k.toLowerCase() === 'z') { e.preventDefault(); return e.shiftKey ? timeTravel(redo, undo) : timeTravel(undo, redo); }
   if (mod && k.toLowerCase() === 'y') { e.preventDefault(); return timeTravel(redo, undo); }
@@ -1616,15 +1621,33 @@ const format = (() => {
       ...PRIO.map((_, k) => prioChip(k + 1, n.prio === k + 1, () => { change(() => { n.prio = k + 1; }); draw(); })));
     files.draw();
   }
+  // Eén onderdeel (at = veld-id): alleen dat, als klein venster bij de tak. Zonder at: het hele opmaakvenster.
+  let only = '', shutAt = 0, shutPart = '';
+  const PART = { fLink: ['fLink', 'fLinkShot', 'fLinkMsg'], fStyle: ['fStyle', 'fEdge', 'fPal'] };
+  function show(at) {
+    const box = $('fmt'), kids = [...box.children]; only = at;
+    box.classList.toggle('one', !!at); kids.forEach(k => k.classList.remove('cur'));
+    for (const f of at ? PART[at] || [at] : []) kids.find(k => k.contains($(f))).classList.add('cur');
+    if (at === 'fStyle') $('fStyle').closest('label').previousElementSibling.classList.add('cur');
+    box.style.left = box.style.top = ''; box.hidden = false; $('shade').hidden = !!at; box.scrollTop = 0;
+    if (!at) return;
+    const r = els.get(id)?.getBoundingClientRect(), w = box.offsetWidth, h = box.offsetHeight; if (!r) return;
+    const bar = $('mini').hidden ? r : $('mini').getBoundingClientRect(), top = Math.min(r.top, bar.top), bottom = Math.max(r.bottom, bar.bottom);
+    const text = $(at).matches('input, textarea') && matchMedia('(pointer: coarse)').matches, end = text ? innerHeight * .5 : innerHeight - 8;   // tekstveld op touch: boven het schermtoetsenbord blijven
+    const y = bottom + 10 + h <= end ? bottom + 10 : top - 10 - h >= 8 ? top - 10 - h : end - h;   // onder de tak, anders erboven; balk en tak blijven zichtbaar als dat past
+    box.style.left = clamp(r.left + r.width / 2 - w / 2, 8, Math.max(8, innerWidth - w - 8)) + 'px'; box.style.top = Math.max(8, y) + 'px';
+  }
+  document.addEventListener('pointerdown', e => { if (only && !$('fmt').hidden && !$('fmt').contains(e.target)) { close(); shutAt = Date.now(); shutPart = only; } }, true);
+  const justShut = at => shutPart === at && Date.now() - shutAt < 600;
   function open(at) {
     commitEdit();
     if (!sel || !info.get(sel)) { sel = map.root.id; render(); }
     id = sel; const n = node(), t = map.theme || {};
     $('fNote').value = n.note || ''; $('fLink').value = n.link || '';
     $('fStyle').value = t.style || 'omlijnd'; $('fEdge').value = t.edge || 'boog'; $('fPal').value = t.palette || 'kleurrijk';
-    draw(); fillMaps(); media.reset(); files.reset(); $('fmt').hidden = false; $('shade').hidden = false;
-    const el = typeof at === 'string' && $(at);   // vanuit het contextmenu: meteen naar dat onderdeel
-    if (el) { (at === 'fStyle' ? el.closest('label').previousElementSibling : el.closest('.grp, label')).scrollIntoView({ block: 'start' }); if (el.matches('input, textarea')) el.focus(); }
+    draw(); fillMaps(); media.reset(); files.reset(); show(typeof at === 'string' ? at : '');
+    const el = typeof at === 'string' && $(at);
+    if (el && el.matches('input, textarea')) el.focus();
   }
   // Doorklikken naar een andere mindmap: keuzelijst per map, plus een nieuwe mindmap met de tekst van deze tak als titel
   const pick = document.createElement('select'), grp = document.createElement('div'), pair = document.createElement('div'), browse = document.createElement('button');
@@ -1680,13 +1703,14 @@ const format = (() => {
     const relink = to && to.id !== map.id && (to.id !== n?.map || to.spot !== n?.spot);
     if (n && (note !== (n.note || '') || link !== (n.link || '') || relink))
       change(() => { if (note) n.note = note; else delete n.note; if (link) n.link = link; else delete n.link; if (relink) setJump(n, to.id, to.spot); });
-    document.activeElement?.blur(); $('fmt').hidden = true; $('shade').hidden = true; id = null;   // zonder blur gaan sneltoetsen direct erna naar het gesloten veld
+    $('fmt').hidden = true; $('shade').hidden = true; id = null; keysBack();
   }
   const setTheme = () => { map.theme = { style: $('fStyle').value, edge: $('fEdge').value, palette: $('fPal').value }; touch(); render(); draw(); };
   $('fStyle').onchange = $('fEdge').onchange = $('fPal').onchange = setTheme;
   $('tFmt').onclick = open;
   $('fmt').onsubmit = e => { e.preventDefault(); close(); };
-  return { close, node, draw, open, ICONS };
+  const closePart = () => { if (only) close(); };
+  return { close, closePart, node, draw, open, justShut, ICONS };
 })();
 
 /* ---------- Contextmenu: rechtermuisklik, of op touch de vinger vasthouden op een tak of element ---------- */
@@ -1699,7 +1723,7 @@ const ctx = (() => {
   const via = (id, text, key) => $(id).disabled ? null : row(text, key, () => $(id).click());   // zelfde actie als de knop onderin
   const list = rows => div('list', rows.filter(Boolean));
   const prio = n => div('chips', PRIO.map((_, k) => prioChip(k + 1, n.prio === k + 1, () => { change(() => { if (n.prio === k + 1) delete n.prio; else n.prio = k + 1; }); draw(); })));
-  let part = 'all', shutAt = 0;
+  let part = 'all', shutAt = 0, shutPart = '';
   // part: 'all' (rechtsklik, vasthouden), 'color' en 'icon' (knoppen in de balk bij de tak) of 'more' (alles behalve kleur en iconen)
   function draw() {
     const i = sel && info.get(sel), it = !i && selItem && item(selItem), parts = [], M = KEY.mod, A = KEY.alt;
@@ -1710,7 +1734,8 @@ const ctx = (() => {
       if (all || part === 'icon') parts.push(div('chips', ['', ...format.ICONS].map(ic => {
         const b = btn(ic || 'geen', () => { change(() => { if (ic) n.icon = ic; else delete n.icon; }); draw(); });
         b.classList.toggle('on', (n.icon || '') === ic); return b;
-      })), prio(n));
+      })));
+      if (all || part === 'prio') parts.push(prio(n));
       if (all || part === 'more') {
         const urls = linksOf(n).slice(0, 4), c = clip.get(), b = branch.get();
         if (urls.length) parts.push(div('list urls', urls.map(u => btn('🔗 Open ' + shortUrl(u), () => { close(); window.open(u, '_blank', 'noopener'); }, u))));
@@ -1728,7 +1753,7 @@ const ctx = (() => {
       parts.push(div('chips', ICOL.map((c, k) => swatch(c.f, k === (it.color || 0), () => { const l = picks().map(item).filter(Boolean); change(() => { for (const o of l) o.color = k; }); }))));
       if (part !== 'color') parts.push(list([via('tEdit', 'Bewerk', 'F2'), via('tLink', 'Verbind', ''), via('tDel', 'Verwijder', 'Delete')]));
     } else return false;
-    box.classList.toggle('small', part === 'color' || part === 'icon');
+    box.classList.toggle('small', part !== 'all' && part !== 'more');
     box.replaceChildren(...parts); return true;
   }
   // held: de vinger ligt nog op het scherm; het menu reageert pas kort na loslaten, anders telt het loslaten als tik op een knop
@@ -1740,9 +1765,9 @@ const ctx = (() => {
     box.style.top = Math.max(m, Math.min(innerHeight - m - h, y + d + h > innerHeight - m ? y - d - h : y + d)) + 'px';
   }
   function close() { box.hidden = true; }
-  const justShut = what => part === what && Date.now() - shutAt < 600;   // tik op dezelfde knop: het menu is net gesloten en blijft dicht
+  const justShut = what => shutPart === what && Date.now() - shutAt < 600;   // tik op dezelfde knop: het menu is net gesloten en blijft dicht
   const release = () => setTimeout(() => { box.style.pointerEvents = ''; }, 300);
-  document.addEventListener('pointerdown', e => { if (!box.hidden && !box.contains(e.target)) { close(); shutAt = Date.now(); } }, true);
+  document.addEventListener('pointerdown', e => { if (!box.hidden && !box.contains(e.target)) { close(); shutAt = Date.now(); shutPart = part; } }, true);
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !box.hidden) { e.stopImmediatePropagation(); close(); } }, true);
   addEventListener('resize', close); canvas.addEventListener('wheel', close, { passive: true });
   return { open, close, release, justShut };
@@ -1754,6 +1779,7 @@ const mini = (() => {
     claude: '<path d="M12 3l1.9 5.6L19.5 10.500l-5.600 1.900L12 18l-1.900-5.600L4.500 10.500l5.600-1.900z"/><path d="M19 16v4M17 18h4"/>',
     color: '<path d="M12 3a9 9 0 1 0 0 18c1.700 0 2-1.200 1.500-2.300-.6-1.300.2-2.700 1.700-2.700H18a3 3 0 0 0 3-3c0-5.500-4-10-9-10z"/><circle cx="7.500" cy="12" r="1"/><circle cx="10" cy="7.700" r="1"/><circle cx="15" cy="8" r="1"/>',
     icon: '<circle cx="12" cy="12" r="9"/><path d="M8.500 14.500c1.800 2.300 5.200 2.300 7 0M9 9.500v.1M15 9.500v.1"/>',
+    prio: '<path d="M6 21V4M6 4.500h11l-2.500 4 2.500 4H6"/>',
     note: '<path d="M5 4h14v11l-5 5H5z"/><path d="M14 20v-5h5M8.500 9h7M8.500 12.500h4"/>',
     link: '<path d="M10 14a4 4 0 0 0 5.700 0l3-3A4 4 0 0 0 13 5.300l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3a4 4 0 0 0 5.700 5.700l1-1"/>',
     task: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.500 12.500l2.500 2.500 4.500-5.500"/>',
@@ -1765,10 +1791,11 @@ const mini = (() => {
   const box = document.createElement('div'); box.id = 'mini'; box.hidden = true; box.setAttribute('role', 'toolbar'); box.setAttribute('aria-label', 'Functies voor deze tak');
   let on = null, w = 0, h = 0;
   const menu = what => b => { if (ctx.justShut(what)) return; const r = b.getBoundingClientRect(), q = box.getBoundingClientRect(); ctx.open(what === 'more' ? r.right : r.left, q.bottom + 4, false, what); };
+  const part = at => () => { if (!format.justShut(at)) format.open(at); };
   const DEFS = [   // [icoon, naam, actie, klasse]: 'n' = alleen voor takken, 'w' = niet op een telefoon (staat dan achter Meer)
-    ['claude', 'Claude denkt mee', () => { if ($('ai').hidden) $('tAi').click(); }, 'n'], ['color', 'Kleur', menu('color'), ''], ['icon', 'Icoon en prioriteit', menu('icon'), 'n'],
-    ['img', 'Afbeelding', () => format.open('fImgPick'), 'n w'], ['file', `Bijlage (${KEY.alt}A)`, () => format.open('fFilePick'), 'n w'], ['link', `Link (${KEY.alt}L)`, () => format.open('fLink'), 'n'],
-    ['note', `Notitie (${KEY.alt}N)`, () => format.open('fNote'), 'n'], ['task', `Taak (${KEY.alt}T)`, () => $('tTask').click(), 'n'], ['join', 'Verbind met een andere tak', () => $('tLink').click(), 'w'], ['more', 'Meer', menu('more'), '']
+    ['claude', 'Claude denkt mee', () => { if ($('ai').hidden) $('tAi').click(); }, 'n'], ['color', 'Kleur', menu('color'), ''], ['icon', 'Icoon', menu('icon'), 'n'], ['prio', 'Prioriteit', menu('prio'), 'n'],
+    ['img', 'Afbeelding', part('fImgPick'), 'n w'], ['file', `Bijlage (${KEY.alt}A)`, part('fFilePick'), 'n w'], ['link', `Link (${KEY.alt}L)`, part('fLink'), 'n'],
+    ['note', `Notitie (${KEY.alt}N)`, part('fNote'), 'n'], ['task', `Taak (${KEY.alt}T)`, () => $('tTask').click(), 'n'], ['join', 'Verbind met een andere tak', () => $('tLink').click(), 'w'], ['more', 'Meer', menu('more'), '']
   ];
   for (const [ic, name, fn, cls] of DEFS) {
     const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.title = name; b.setAttribute('aria-label', name); b.dataset.do = ic;
@@ -1816,7 +1843,7 @@ const finder = (() => {
   box.onsubmit = e => { e.preventDefault(); go(1); };
   prev.onclick = () => go(-1); shut.onclick = close;
   function open() { commitEdit(); ctx.close(); mini.hide(); box.hidden = false; q.focus(); q.select(); }
-  function close() { if (box.hidden) return; box.hidden = true; q.blur(); }
+  function close() { if (box.hidden) return; box.hidden = true; keysBack(); }
   $('bFind').onclick = () => box.hidden ? open() : close();
   return { open, close };
 })();
@@ -1847,7 +1874,7 @@ const keys = (() => {
 const media = (() => {
   const msg = t => { $('fImgMsg').textContent = t || ''; };
   const set = img => { const n = format.node(); if (!n) return; change(() => { if (img) n.img = img; else delete n.img; }); format.draw(); };
-  function reset() { msg(''); $('fStock').hidden = true; $('fStockOut').textContent = ''; }
+  function reset() { msg(''); linkMsg.textContent = ''; $('fStock').hidden = true; $('fStockOut').textContent = ''; }
   $('fImgPick').onclick = () => $('fImgFile').click();
   $('fImgFile').onchange = async e => {
     const f = e.target.files[0]; e.target.value = ''; if (!f) return;
@@ -1883,20 +1910,22 @@ const media = (() => {
     } catch (e) { msg(e.status === 401 || e.status === 403 ? src + ' weigert de aanvraag' + (src === 'Pexels' ? '. Controleer de sleutel onder ☰.' : '.') : e.status === 429 ? 'De limiet van ' + src + ' is bereikt. Probeer het later opnieuw.' : src + ' is niet bereikbaar.'); }
   }
   // Voorbeeld van een website: schermafbeelding via de externe dienst Microlink; alleen het webadres gaat daarheen
+  const linkMsg = Object.assign(document.createElement('p'), { id: 'fLinkMsg' }); $('fLinkShot').after(linkMsg);
   $('fLinkShot').onclick = async () => {
+    const lmsg = t => { linkMsg.textContent = t || ''; };
     let link = $('fLink').value.trim();
-    if (!link) return msg('Vul eerst een link in.');
+    if (!link) return lmsg('Vul eerst een link in.');
     if (!/^https?:\/\//i.test(link)) link = 'https://' + link;
     const api = 'https://api.microlink.io/?screenshot=true&meta=false&url=' + encodeURIComponent(link);
-    msg('Voorbeeld maken… dit kan tot een halve minuut duren.');
+    lmsg('Voorbeeld maken… dit kan tot een halve minuut duren.');
     try {
       const r = await fetch(api);
       if (!r.ok) throw Object.assign(new Error(), { status: r.status });
       const shot = (await r.json()).data?.screenshot?.url;
       for (const url of [shot, api + '&embed=screenshot.url'].filter(Boolean))
-        try { const img = await shrink(await (await fetch(url)).blob()); img.by = 'Voorbeeld van ' + new URL(link).hostname; set(img); return msg(''); } catch {}
-      msg('Het voorbeeld is gemaakt, maar kon niet worden opgehaald.');
-    } catch (e) { msg(e.status === 429 ? 'De daglimiet van de voorbeelddienst is bereikt. Probeer het morgen opnieuw.' : e.status ? 'De voorbeelddienst kan deze pagina niet openen. Controleer de link.' : 'De voorbeelddienst is niet bereikbaar.'); }
+        try { const img = await shrink(await (await fetch(url)).blob()); img.by = 'Voorbeeld van ' + new URL(link).hostname; set(img); return lmsg(''); } catch {}
+      lmsg('Het voorbeeld is gemaakt, maar kon niet worden opgehaald.');
+    } catch (e) { lmsg(e.status === 429 ? 'De daglimiet van de voorbeelddienst is bereikt. Probeer het morgen opnieuw.' : e.status ? 'De voorbeelddienst kan deze pagina niet openen. Controleer de link.' : 'De voorbeelddienst is niet bereikbaar.'); }
   };
   $('fStockGo').onclick = search;
   $('fStockQ').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); search(); } };
@@ -2024,8 +2053,8 @@ Schrijf takteksten in de stijl van de bestaande takken: kort, meestal een paar w
     } catch (e) { console.warn('claude', e); wait.replaceWith(el('p', 'err', explain(e))); }
     busy = false; log.scrollTop = log.scrollHeight;
   }
-  $('tAi').onclick = () => { commitEdit(); $('ai').hidden = !$('ai').hidden; if (!$('ai').hidden) $('aiQ').focus(); };
-  $('aiClose').onclick = () => { $('ai').hidden = true; };
+  $('tAi').onclick = () => { commitEdit(); $('ai').hidden = !$('ai').hidden; if (!$('ai').hidden) $('aiQ').focus(); else keysBack(); };
+  $('aiClose').onclick = () => { $('ai').hidden = true; keysBack(); };
   $('aiForm').onsubmit = e => { e.preventDefault(); ask($('aiQ').value); };
   $('aiQ').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ask($('aiQ').value); } };
   $('aiKids').onclick = () => ask('Voeg subtakken toe bij de geselecteerde tak. Als er geen tak geselecteerd is, voeg dan hoofdtakken toe.');
@@ -2186,7 +2215,7 @@ const todoist = (() => {
     mode(mine || !tok() || ls(WKEY) === 'local');
     if (!tok() && !mine) $('kMsg').textContent = 'Todoist is niet gekoppeld op dit apparaat; de taak blijft in de mindmap.';
   }
-  function close() { if ($('dlg').hidden) return; $('dlg').hidden = true; $('shade').hidden = true; nodeId = null; }
+  function close() { if ($('dlg').hidden) return; $('dlg').hidden = true; $('shade').hidden = true; nodeId = null; keysBack(); }
   async function make() {
     const content = $('kText').value.trim(), id = nodeId;
     if (busy || !id) return;
