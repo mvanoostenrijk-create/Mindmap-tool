@@ -397,6 +397,28 @@ body { position: fixed; inset: 0; height: auto; }
 #canvas:focus { outline: none; }
 /* Eén onderdeel van het opmaakvenster, bij de tak */
 #fmt.one { transform: none; width: min(340px, calc(100vw - 16px)); gap: 8px; padding: 12px; }
-#fmt.one > :not(.cur):not(.row) { display: none; }
 #fLinkMsg { margin: 0; font-size: 13px; color: var(--muted); }
 #fLinkMsg:empty { display: none; }
+/* Opmaak per tak: vorm, tekst, iconen */
+#world .node.s-rond { border-radius: 10px; }
+#world .node.s-recht { border-radius: 0; }
+#world .node.s-pil { border-radius: 999px; padding-left: 18px; padding-right: 18px; }
+#world .node.s-ovaal { border-radius: 50%; padding: 14px 26px; }
+#world .node.s-lijn { background: none; border-color: transparent transparent var(--c); border-radius: 0; color: var(--text); }
+#world .node.root.s-lijn { border-bottom-color: var(--rootc); }
+#ctx .grp { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted); }
+#ctx .seg button, #fmt .seg button { min-width: 0; min-height: 36px; padding: 4px 8px; }
+.seg.bi { flex: none; width: 88px; }
+.pair .seg:not(.bi) { flex: 1; min-width: 0; }
+.chips.tints button:not(:empty) { padding: 2px 8px; font-size: 13px; }
+.chips.tints button:empty, .chips .own { min-width: 32px; width: 32px; min-height: 32px; height: 32px; padding: 0; border-radius: 50%; }
+.chips .own { position: relative; display: block; border: 1px solid var(--line); overflow: hidden; cursor: pointer;
+  background: conic-gradient(#e5484d, #fcc419, #2f9e6b, #3b82f6, #8b5cf6, #e5484d); }
+.chips .own.on { outline: 3px solid var(--accent); outline-offset: 1px; }
+.chips .own input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; padding: 0; opacity: 0; cursor: pointer; }
+.chips.shapes button { min-width: 44px; }
+.chips.shapes svg { display: block; width: 32px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.7; }
+.icons { display: flex; flex-direction: column; gap: 10px; max-height: min(320px, 46vh); overflow-y: auto; padding: 3px; }
+.icons .chips button { font-size: 18px; }
+.icons .chips button[aria-label="Geen icoon"] { font-size: 13px; }
+#mini { flex-wrap: wrap; max-width: calc(100% - 16px); }

@@ -58,6 +58,8 @@ De titel van een mindmap is de tekst van het middelste blok.
 | Navigeren tussen takken | Pijltjestoetsen | |
 | Knippen, kopiëren en plakken | Ctrl+X, Ctrl+C, Ctrl+V | Balk bij de tak → Meer |
 | Taak, notitie, bijlage, link | Alt+Shift+T, N, A, L | Balk bij de tak |
+| Vet, cursief | Ctrl+B, Ctrl+I (tak geselecteerd) | Balk bij de tak → Tekst |
+| Stijl kopiëren en plakken | Alt+Shift+C, Alt+Shift+V | Balk bij de tak → Meer |
 | Zoeken in deze mindmap | Ctrl+F | Vergrootglas linksboven |
 | Menu met opmaak en acties | Esc sluit het menu | Rechtermuisklik op een tak of element; op iPad of telefoon de vinger even (een halve seconde) stil op de tak houden |
 | Ongedaan maken | Ctrl+Z | ↶ |
@@ -65,7 +67,7 @@ De titel van een mindmap is de tekst van het middelste blok.
 
 Op een Mac of iPad met toetsenbord gebruik je ⌘ in plaats van Ctrl en ⌥⇧ in plaats van Alt+Shift.
 
-**Balk bij de tak:** klik of tik op een tak en er verschijnt meteen een balk met Claude, kleur, icoon, prioriteit, afbeelding, bijlage, link, notitie, taak en verbinden. Elke knop opent een klein venster met alleen wat daarbij hoort; ernaast tikken sluit het en bewaart wat je invulde. De knop met de drie puntjes (Meer) toont de overige functies, met de sneltoets erachter. Op een telefoon staan afbeelding, bijlage en verbinden achter Meer. Tik nog eens op dezelfde tak of op de achtergrond om de balk weg te halen. Werk je verder met het toetsenbord, dan verdwijnt hij vanzelf. De balk onderin bevat alleen nog wat je steeds nodig hebt; "Verwijder" verschijnt daar als je een pijl of whiteboard-element selecteert.
+**Balk bij de tak:** klik of tik op een tak en er verschijnt meteen een balk met Claude, kleur, tekst, vorm, icoon, prioriteit, afbeelding, bijlage, link, notitie, taak en verbinden. Elke knop opent een klein venster met alleen wat daarbij hoort; ernaast tikken sluit het en bewaart wat je invulde. De knop met de drie puntjes (Meer) toont de overige functies, met de sneltoets erachter. Op een telefoon staan tekst, vorm, afbeelding, bijlage en verbinden achter Meer. Tik nog eens op dezelfde tak of op de achtergrond om de balk weg te halen. Werk je verder met het toetsenbord, dan verdwijnt hij vanzelf. De balk onderin bevat alleen nog wat je steeds nodig hebt; "Verwijder" verschijnt daar als je een pijl of whiteboard-element selecteert.
 
 **Kopiëren en plakken:** een tak gaat mee met alle subtakken, notities, afbeeldingen en bijlagen, ook naar een andere mindmap. Selecteer de tak waar hij onder moet en plak. Bij knippen gaan ook de koppeling met Todoist en de verbindingspijlen mee; een kopie krijgt geen Todoist-koppeling, want een Todoist-taak hoort bij één tak. De tekst staat ook op het klembord, zodat je hem ingesprongen in Word of een mail kunt plakken. Heb je intussen iets anders gekopieerd, dan plak je de tak via Meer → Plak.
 
@@ -82,7 +84,11 @@ Op een Mac of iPad met toetsenbord gebruik je ⌘ in plaats van Ctrl en ⌥⇧ i
 Klik op een tak en gebruik de balk die verschijnt; via Meer → "Alle opmaak…" opent het volledige venster. Ook mogelijk: klik met de rechtermuisknop op de tak, of houd op de iPad je vinger even stil op de tak. Dan verschijnt een menu met de kleuren, iconen en prioriteiten (meteen te kiezen; tik nogmaals op de gekozen prioriteit om hem weg te halen; het menu blijft open zodat je ook beide kunt doen), knoppen die het opmaakvenster openen bij afbeelding, bijlage, notitie, link, doorklikken of thema, en de gewone knoppen zoals "+ Subtak" en "Verwijder". Op een whiteboard-element toont het menu de kleuren, "Bewerk", "Verbind" en "Verwijder". Klik ernaast of druk op Esc om het menu te sluiten. Rechtsklikken op de lege achtergrond of in tekst die je aan het bewerken bent geeft het gewone menu van de browser.
 
 - **Kleur:** geldt voor de tak en alle takken eronder.
-- **Icoon:** verschijnt vóór de tekst.
+- **Icoon:** verschijnt vóór de tekst. Kies uit ruim 200 iconen of zoek op een Nederlands woord, zoals "geld" of "overleg". Je laatst gekozen iconen staan bovenaan (per apparaat). Staat jouw emoji er niet bij, typ of plak hem dan in het zoekveld en tik hem aan.
+- **Tekst:** vet, cursief, klein/normaal/groot, drie lettertypes en een tekstkleur. Geldt alleen voor deze tak, niet voor de subtakken.
+- **Vorm:** afgerond, recht, pil, ovaal of onderstreept, met een eigen kleur voor het vlak, de rand en de lijn naar deze tak. De lijn kan ook per tak gebogen, recht of haaks zijn. Bij een gekleurd vlak kiest de app zelf donkere of lichte tekst, tenzij je een tekstkleur kiest. "Terug naar standaard" haalt alles weg.
+- **Kader** (Meer → "Kader…"): een gekleurd kader om de tak en al zijn zichtbare subtakken. Het groeit en schuift mee, en een kader binnen een kader kan ook.
+- **Stijl kopiëren en plakken** (Meer): zet tekst, vorm en kleur van de ene tak op een andere, ook in een andere mindmap. Icoon, prioriteit en kader gaan niet mee.
 - **Prioriteit:** een gekleurd rondje met een cijfer vóór de tekst, van 1 (rood, meest dringend) via oranje, geel en groen naar 9 (blauw, minst dringend). Te combineren met een icoon. In de tekstexport staat het als ① t/m ⑨, en Claude ziet de prioriteit ook.
 - **Afbeelding:** kies een eigen bestand of zoek een stockfoto. De afbeelding wordt verkleind tot een miniatuur en in de mindmap zelf bewaard; het origineel niet.
 - **Notitie:** extra toelichting. De tak krijgt een 🗒 en de notitie verschijnt onderin beeld als je de tak selecteert.
