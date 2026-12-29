@@ -90,6 +90,11 @@ function prioChip(p, on, fn) {
   b.style.background = PRIO[p - 1][0]; b.style.color = PRIO[p - 1][1]; b.classList.toggle('on', on); b.onclick = fn; return b;
 }
 const pre = n => (n.icon ? n.icon + ' ' : '') + (n.task ? (n.task.gone ? '⚠ ' : n.task.done ? '☑ ' : '☐ ') : '');
+// Eigen opmaak van een tak (node.look): alleen geldige kleuren gebruiken, want een mindmap kan ook uit een bestand komen
+const hex = c => /^#[0-9a-f]{6}$/i.test(c || '') ? c : '';
+const FONTS = { schreef: 'Georgia, "Times New Roman", serif', machine: 'ui-monospace, Menlo, Consolas, "Courier New", monospace' };
+const onColor = c => { const [r, g, b] = [1, 3, 5].map(k => parseInt(c.slice(k, k + 2), 16)); return r * .299 + g * .587 + b * .114 > 150 ? '#1c2330' : '#ffffff'; };   // leesbare tekst op een gekleurd vlak
+const inkOf = l => hex(l.ink) || (hex(l.fill) && l.shape !== 'lijn' ? onColor(l.fill) : '');
 const post = n => (n.note ? ' 🗒' : '') + (n.link ? ' 🔗' : '') + (n.map ? ' 🗺' : '') + (n.files?.length ? ' 📎' : '');
 // Webadressen in de tekst van een tak werken als link: onderstreept in de tak, onderin beeld en in het contextmenu
 const URL_RE = /(?:\bhttps?:\/\/|\bwww\.|(?<![@\w.\/-])(?=[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:nl|com|org|net|eu|be|de|io|ai|app|dev|gov|info)\b))[^\s<>"']+/gi;   // ook kale domeinen als rvo.nl, niet in e-mailadressen
@@ -234,6 +239,14 @@ function render() {
       + (n.task ? ' task' + (n.task.gone ? ' gone' : n.task.done ? ' done' : '') : '');
     if (n.task?.due && !n.task.done && !n.task.gone) el.dataset.due = fmtDue(n.task.due); else delete el.dataset.due;
     if (i.depth) el.style.setProperty('--c', COLORS[i.color % COLORS.length]);
+    const lk = n.look || {}, under = lk.shape === 'lijn', plain = th.style === 'minimaal' && i.depth > 1 && lk.shape && !under;   // gekozen vorm ook tonen als het thema geen randen heeft
+    if (['rond', 'recht', 'pil', 'ovaal', 'lijn'].includes(lk.shape)) el.classList.add('s-' + lk.shape);
+    Object.assign(el.style, {
+      background: under ? '' : hex(lk.fill) || (plain ? 'var(--surface)' : ''), color: inkOf(lk),
+      borderColor: lk.edge === 'geen' ? 'transparent' : hex(lk.edge) ? (under ? 'transparent transparent ' : '') + lk.edge : plain ? 'var(--c)' : '',
+      fontWeight: lk.b === undefined ? '' : lk.b ? 700 : 400, fontStyle: lk.i ? 'italic' : '', fontFamily: FONTS[lk.font] || '',
+      fontSize: lk.size === 'klein' ? (i.depth ? '12px' : '15px') : lk.size === 'groot' ? (i.depth ? '20px' : '25px') : ''
+    });
     const txt = el.firstChild, tog = el.lastChild, a = pre(n), z = post(n);
     if (a) txt.dataset.pre = a; else delete txt.dataset.pre;
     txt.classList.toggle('prio', !!n.prio); txt.style.backgroundImage = n.prio ? PRIO_IMG[n.prio - 1] : '';
@@ -272,7 +285,7 @@ const layoutSoon = () => { lay ||= requestAnimationFrame(() => { lay = 0; if (ma
 function arrange(root, size, hg, vg) {
   const out = new Map(), sh = new Map(), kids = n => (n.collapsed && n !== root ? [] : n.children);
   const G = n => { let g = out.get(n.id); if (!g) out.set(n.id, g = { ...size(n) }); return g; };
-  const H = n => { if (!sh.has(n.id)) sh.set(n.id, Math.max(G(n).h, stackH(kids(n)))); return sh.get(n.id); };
+  const H = n => { if (!sh.has(n.id)) sh.set(n.id, Math.max(G(n).h, stackH(kids(n))) + (n.frame && n !== root ? 2 * vg : 0)); return sh.get(n.id); };
   const stackH = l => l.reduce((a, c) => a + H(c), 0) + vg * Math.max(0, l.length - 1);
   const stack = (l, x, cy, dir) => { let y = cy - stackH(l) / 2; for (const c of l) { const h = H(c); place(c, x, y + h / 2, dir); y += h + vg; } };
   const place = (n, x, cy, dir) => {
@@ -285,6 +298,20 @@ function arrange(root, size, hg, vg) {
   stack(root.children.filter(c => c.side !== 'left'), g.w / 2 + hg, 0, 1);
   stack(root.children.filter(c => c.side === 'left'), -g.w / 2 - hg, 0, -1);
   return out;
+}
+// Kaders om takken met hun zichtbare subtakken: [{x,y,w,h,c}], buitenste eerst. Een kader in een kader past er altijd binnen.
+function frames(root, at, pad) {
+  const out = [];
+  const box = n => {
+    const g = at.get(n.id); if (!g) return null;
+    const k = out.length, c = n !== root && hex(n.frame); if (c) out.push(null);
+    let x = g.x, y = g.y, X = g.x + g.w, Y = g.y + g.h;
+    if (n.collapsed && n.children.length && n !== root) { if (g.dir > 0) X += 30; else x -= 30; }   // het knopje met het aantal hoort erbij
+    else for (const b of n.children.map(box)) if (b) { x = Math.min(x, b[0]); y = Math.min(y, b[1]); X = Math.max(X, b[2]); Y = Math.max(Y, b[3]); }
+    if (c) { x -= pad; y -= pad; X += pad; Y += pad; out[k] = { x, y, w: X - x, h: Y - y, c }; }
+    return [x, y, X, Y];
+  };
+  box(root); return out;
 }
 function edgePath(x1, y1, x2, y2, kind) {
   const mx = (x1 + x2) / 2;
@@ -307,12 +334,12 @@ function layout() {
   geo.clear();
   for (const [k, v] of arrange(map.root, n => { const el = els.get(n.id); return { w: el.offsetWidth, h: el.offsetHeight }; }, HG, VG)) geo.set(k, v);
   for (const it of map.items || []) { const el = iels.get(it.id); if (el) geo.set(it.id, { x: it.x, y: it.y, w: el.offsetWidth, h: el.offsetHeight, dir: 0 }); }
-  const kind = theme().edge;
-  let d = '';
+  const kind = theme().edge, fr = frames(map.root, geo, VG);
+  let d = fr.map(f => `<rect x="${f.x}" y="${f.y}" width="${f.w}" height="${f.h}" rx="16" fill="${f.c}" fill-opacity=".12" stroke="${f.c}" stroke-width="1.5"/>`).join('');
   for (const [id, el] of els) {
     const p = geo.get(id), i = info.get(id);
     el.style.left = p.x + 'px'; el.style.top = p.y + 'px';
-    if (i.parent) d += `<path d="${edgePath(...edgeEnds(p, geo.get(i.parent.id)), kind)}" stroke="${COLORS[i.color % COLORS.length]}"/>`;
+    if (i.parent) d += `<path d="${edgePath(...edgeEnds(p, geo.get(i.parent.id)), i.node.look?.kind || kind)}" stroke="${hex(i.node.look?.line) || COLORS[i.color % COLORS.length]}"/>`;
   }
   for (const l of map.links || []) {
     const A = geo.get(l.a), B = geo.get(l.b); if (!A || !B) continue;   // een eind zit in een ingeklapte tak
@@ -322,7 +349,7 @@ function layout() {
   edges.innerHTML = d;
   // De SVG krijgt de echte afmetingen van de mindmap; Safari laat anders sporen achter bij het schuiven.
   let a = 0, b = 0, c = 0, e = 0;
-  for (const q of geo.values()) { a = Math.min(a, q.x); b = Math.min(b, q.y); c = Math.max(c, q.x + q.w); e = Math.max(e, q.y + q.h); }
+  for (const q of [...geo.values(), ...fr]) { a = Math.min(a, q.x); b = Math.min(b, q.y); c = Math.max(c, q.x + q.w); e = Math.max(e, q.y + q.h); }
   a -= 70; b -= 70; const w = c - a + 70, h = e - b + 70;
   edges.setAttribute('viewBox', `${a} ${b} ${w} ${h}`);
   Object.assign(edges.style, { left: a + 'px', top: b + 'px', width: w + 'px', height: h + 'px' });
@@ -383,7 +410,7 @@ const inset = () => ({ t: $('top').offsetHeight + 8, b: $('dock').offsetHeight }
 function zoomCenter(f) { const r = canvas.getBoundingClientRect(); zoomAt(r.left + r.width / 2, r.top + r.height / 2, f); }
 function fit() {
   let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
-  for (const g of geo.values()) { a = Math.min(a, g.x); b = Math.min(b, g.y); c = Math.max(c, g.x + g.w); d = Math.max(d, g.y + g.h); }
+  for (const g of [...geo.values(), ...frames(map.root, geo, VG)]) { a = Math.min(a, g.x); b = Math.min(b, g.y); c = Math.max(c, g.x + g.w); d = Math.max(d, g.y + g.h); }
   const W = canvas.clientWidth, m = inset(), Hh = canvas.clientHeight - m.t - m.b;
   view.s = clamp(Math.min((W - 80) / (c - a), (Hh - 40) / (d - b)), 0.15, 1);
   view.x = W / 2 - (a + c) / 2 * view.s; view.y = m.t + Hh / 2 - (b + d) / 2 * view.s;
@@ -668,12 +695,13 @@ document.addEventListener('keydown', e => {
   }
   const mod = e.ctrlKey || e.metaKey, k = e.key, low = k.toLowerCase();
   if (e.altKey && e.shiftKey && !mod && sel) {   // e.code: op een Mac geeft Option+Shift een ander teken in e.key
-    const f = { KeyT: () => $('tTask').click(), KeyN: () => format.open('fNote'), KeyA: () => format.open('fFilePick'), KeyL: () => format.open('fLink') }[e.code];
+    const f = { KeyT: () => $('tTask').click(), KeyN: () => format.open('fNote'), KeyA: () => format.open('fFilePick'), KeyL: () => format.open('fLink'), KeyC: looks.copy, KeyV: looks.paste }[e.code];
     if (f) { e.preventDefault(); ctx.close(); mini.hide(); return f(); }
   }
   if (mod && !e.altKey && low === 'f') { e.preventDefault(); return finder.open(); }
   if (!mod && !e.altKey && k !== 'Shift') { mini.hide(); ctx.close(); }   // verder met het toetsenbord: balk uit de weg
   if (mod && !e.altKey && !e.shiftKey && (low === 'c' || low === 'x') && sel && getSelection().isCollapsed) { e.preventDefault(); return copyBranch(low === 'x'); }
+  if (mod && !e.altKey && !e.shiftKey && (low === 'b' || low === 'i') && sel) { e.preventDefault(); return looks[low === 'b' ? 'bold' : 'italic'](info.get(sel).node); }
   if (mod && k.toLowerCase() === 'z') { e.preventDefault(); return e.shiftKey ? timeTravel(redo, undo) : timeTravel(undo, redo); }
   if (mod && k.toLowerCase() === 'y') { e.preventDefault(); return timeTravel(redo, undo); }
   if (mod && k.toLowerCase() === 'v' && clip.get()) { e.preventDefault(); return pasteMap(clip.get()); }
@@ -1459,16 +1487,15 @@ async function deliver(blob, name) {   // touch-apparaten: deelmenu (Bestanden, 
   a.href = URL.createObjectURL(blob); a.download = name; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
-function textLines(el) {   // de regels zoals de browser ze heeft afgebroken
-  const t = el.firstChild.firstChild; if (!t) return [''];
-  const s = t.data, r = document.createRange(), out = []; let cur = '', top = null;
-  for (let i = 0; i < s.length; i++) {
+function textLines(el) {   // de regels zoals de browser ze heeft afgebroken; een webadres staat in een eigen span, dus alle tekstdelen langs
+  const r = document.createRange(), out = [], walk = document.createTreeWalker(el.firstChild, NodeFilter.SHOW_TEXT); let cur = '', top = null;
+  for (let t; t = walk.nextNode();) for (let i = 0; i < t.data.length; i++) {
     r.setStart(t, i); r.setEnd(t, i + 1);
-    const b = r.getClientRects()[0];
-    if (s[i] === '\n') { out.push(cur); cur = ''; top = null; continue; }
+    const b = r.getClientRects()[0], ch = t.data[i];
+    if (ch === '\n') { out.push(cur); cur = ''; top = null; continue; }
     if (b && b.width && top !== null && b.top > top + 3) { out.push(cur.trimEnd()); cur = ''; }
     if (b && b.width) top = b.top;
-    cur += s[i];
+    cur += ch;
   }
   out.push(cur);
   return out;
@@ -1476,7 +1503,7 @@ function textLines(el) {   // de regels zoals de browser ze heeft afgebroken
 function drawCanvas() {
   commitEdit();
   let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
-  for (const g of geo.values()) { a = Math.min(a, g.x); b = Math.min(b, g.y); c = Math.max(c, g.x + g.w); d = Math.max(d, g.y + g.h); }
+  for (const g of [...geo.values(), ...frames(map.root, geo, VG)]) { a = Math.min(a, g.x); b = Math.min(b, g.y); c = Math.max(c, g.x + g.w); d = Math.max(d, g.y + g.h); }
   const M = 40, W = c - a + 2 * M, H = d - b + 2 * M, k = Math.min(2, Math.sqrt(12e6 / (W * H))), th = theme();
   const cv = document.createElement('canvas'); cv.width = Math.ceil(W * k); cv.height = Math.ceil(H * k);
   const x = cv.getContext('2d'), FONT = 'px system-ui, -apple-system, "Segoe UI", sans-serif';
@@ -1496,10 +1523,11 @@ function drawCanvas() {
   };
   const under = it => it.kind === 'rect' || it.kind === 'oval';   // vormen liggen achter de mindmap, notities en tekst erboven
   for (const it of map.items || []) if (under(it)) drawItem(it);
+  for (const f of frames(map.root, geo, VG)) { x.beginPath(); x.roundRect(f.x, f.y, f.w, f.h, 16); x.fillStyle = x.strokeStyle = f.c; x.globalAlpha = 0.12; x.fill(); x.globalAlpha = 1; x.lineWidth = 1.5; x.stroke(); }
   for (const [id, p] of geo) {
     const i = info.get(id); if (!i?.parent) continue;
-    x.lineWidth = 2; x.strokeStyle = COLORS[i.color % COLORS.length];
-    x.stroke(new Path2D(edgePath(...edgeEnds(p, geo.get(i.parent.id)), th.edge)));
+    x.lineWidth = 2; x.strokeStyle = hex(i.node.look?.line) || COLORS[i.color % COLORS.length];
+    x.stroke(new Path2D(edgePath(...edgeEnds(p, geo.get(i.parent.id)), i.node.look?.kind || th.edge)));
   }
   for (const l of map.links || []) {
     const A = geo.get(l.a), B = geo.get(l.b); if (!A || !B) continue;
@@ -1511,17 +1539,23 @@ function drawCanvas() {
     const g = geo.get(id), i = info.get(id), n = i.node, t = n.task, cs = getComputedStyle(el), col = COLORS[i.color % COLORS.length];
     const bw = parseFloat(cs.borderTopWidth), fs = parseFloat(cs.fontSize), lh = fs * 1.35, done = t && t.done && !t.gone;
     let ink = '#1c2330';
-    x.beginPath(); x.roundRect(g.x + bw / 2, g.y + bw / 2, g.w - bw, g.h - bw, parseFloat(cs.borderTopLeftRadius));
-    x.lineWidth = bw;
-    if (!i.depth) { x.fillStyle = x.strokeStyle = th.pal.root; x.fill(); x.stroke(); ink = '#fff'; }
-    else if (th.style === 'minimaal' && i.depth > 1) { /* alleen tekst */ }
+    const lk = n.look || {}, fill = hex(lk.fill), edge = hex(lk.edge);
+    x.beginPath();
+    if (lk.shape === 'ovaal') x.ellipse(g.x + g.w / 2, g.y + g.h / 2, (g.w - bw) / 2, (g.h - bw) / 2, 0, 0, 7);
+    else x.roundRect(g.x + bw / 2, g.y + bw / 2, g.w - bw, g.h - bw, Math.min(parseFloat(cs.borderTopLeftRadius), (g.w - bw) / 2, (g.h - bw) / 2));
+    x.lineWidth = bw; let rim = '', dim = 1;
+    if (lk.shape === 'lijn') { rim = edge || (i.depth ? col : th.pal.root); x.beginPath(); x.moveTo(g.x, g.y + g.h - bw / 2); x.lineTo(g.x + g.w, g.y + g.h - bw / 2); }
+    else if (!i.depth) { x.fillStyle = fill || th.pal.root; x.fill(); rim = edge || th.pal.root; ink = '#fff'; }
     else {
-      x.fillStyle = '#fff'; x.fill(); x.strokeStyle = col;
-      if (th.style === 'gevuld') { x.fillStyle = col; x.globalAlpha = i.depth === 1 ? 1 : 0.18; x.fill(); if (i.depth === 1) ink = '#fff'; }
-      x.globalAlpha = i.depth > 1 ? 0.55 : 1; x.stroke();
+      const bare = th.style === 'minimaal' && i.depth > 1;
+      if (!bare || fill || lk.shape) { x.fillStyle = fill || '#fff'; x.fill(); }
+      if (th.style === 'gevuld' && !fill) { x.fillStyle = col; x.globalAlpha = i.depth === 1 ? 1 : 0.18; x.fill(); x.globalAlpha = 1; if (i.depth === 1) ink = '#fff'; }
+      rim = edge || (bare && !lk.shape ? '' : col); dim = !edge && i.depth > 1 && !bare ? 0.55 : 1;
     }
+    if (rim && lk.edge !== 'geen') { x.strokeStyle = rim; x.globalAlpha = dim; x.stroke(); }
+    ink = inkOf(lk) || ink;
     x.globalAlpha = done ? 0.6 : 1;
-    x.font = cs.fontWeight + ' ' + fs + FONT; x.fillStyle = ink;
+    x.font = `${cs.fontStyle} ${cs.fontWeight} ${fs}px ${cs.fontFamily}`; x.fillStyle = ink;
     const txt = el.firstChild, im = el.querySelector('img'), L = textLines(el), pl = parseFloat(getComputedStyle(txt).paddingLeft) || 0;
     const px = g.x + bw + txt.offsetLeft + pl, py = g.y + bw + txt.offsetTop;
     if (n.prio) {   // gekleurd rondje met cijfer, zoals op het scherm
@@ -1601,9 +1635,110 @@ $('dFile').onchange = async e => {
   } catch { $('dImport').textContent = 'Geen geldige back-up'; setTimeout(() => $('dImport').textContent = 'Back-up terugzetten', 2500); }
 };
 
+/* ---------- Opmaak per tak: tekst, vorm, kader en iconen (gedeeld door het contextmenu en het opmaakvenster) ---------- */
+// node.look = {b, i, size ('klein'|'groot'), font ('schreef'|'machine'), ink, shape, fill, edge (kleur of 'geen'), line, kind}; alles optioneel. node.frame = kaderkleur.
+const looks = (() => {
+  const mk = (tag, cls, kids = []) => { const d = document.createElement(tag); d.className = cls; d.append(...kids); return d; };
+  const btn = (text, on, fn, title) => { const b = mk('button', on ? 'on' : '', [text]); b.type = 'button'; b.setAttribute('aria-pressed', !!on); if (title) { b.title = title; b.setAttribute('aria-label', title); } b.onclick = fn; return b; };
+  const grp = (label, ...kids) => mk('div', 'grp', [label, ...kids]);
+  const TINTS = [['#e5484d', 'Rood'], ['#f08c1a', 'Oranje'], ['#fcc419', 'Geel'], ['#2f9e6b', 'Groen'], ['#3b82f6', 'Blauw'], ['#8b5cf6', 'Paars'], ['#d6409f', 'Roze'], ['#667085', 'Grijs'], ['#1c2330', 'Zwart'], ['#ffffff', 'Wit']];
+  const SOFT = [['#ffe3e3', 'Lichtrood'], ['#ffe8cc', 'Lichtoranje'], ['#fff3bf', 'Lichtgeel'], ['#d3f9d8', 'Lichtgroen'], ['#d0ebff', 'Lichtblauw'], ['#e5dbff', 'Lichtpaars'], ['#ffdeeb', 'Lichtroze'], ['#e9ecef', 'Lichtgrijs']];
+  // Kleurkeuze: standaard, vaste kleuren en een vrije kleur
+  function tints(cur, set, { none, soft } = {}) {
+    const all = soft ? [...TINTS, ...SOFT] : TINTS, own = cur && cur !== 'geen' && !all.some(t => t[0] === cur);
+    const pick = document.createElement('input'); pick.type = 'color'; pick.value = hex(cur) || '#3b82f6'; pick.setAttribute('aria-label', 'Eigen kleur');
+    pick.onchange = () => set(pick.value);
+    const free = mk('label', 'own' + (own ? ' on' : ''), [pick]); free.title = 'Eigen kleur'; if (own) free.style.background = cur;
+    return mk('div', 'chips tints', [btn('standaard', !cur, () => set()), ...(none ? [btn('geen', cur === 'geen', () => set('geen'))] : []),
+      ...all.map(([c, name]) => { const b = btn('', cur === c, () => set(c), name); b.style.background = c; return b; }), free]);
+  }
+  const put = (n, key, val) => change(() => { const l = { ...n.look }; if (val === undefined) delete l[key]; else l[key] = val; if (Object.keys(l).length) n.look = l; else delete n.look; });
+  const seg = (list, cur, set) => mk('div', 'seg', list.map(([v, name]) => btn(name, cur === v, () => set(v))));
+  const reset = (n, keys, redraw) => keys.some(k => n.look?.[k] !== undefined)
+    ? [btn('Terug naar standaard', false, () => { change(() => { for (const k of keys) delete n.look[k]; if (!Object.keys(n.look).length) delete n.look; }); redraw(); })] : [];
+  const fat = n => n.look?.b ?? info.get(n.id).depth < 2;
+  const bold = n => put(n, 'b', !fat(n) === info.get(n.id).depth < 2 ? undefined : !fat(n));
+  const italic = n => put(n, 'i', n.look?.i ? undefined : true);
+  function text(n, redraw) {
+    const l = n.look || {}, set = k => v => { put(n, k, v); redraw(); };
+    const B = btn('B', fat(n), () => { bold(n); redraw(); }, 'Vet'), I = btn('I', !!l.i, () => { italic(n); redraw(); }, 'Cursief'); B.style.fontWeight = 800; I.style.fontStyle = 'italic';
+    const fonts = seg([[undefined, 'Gewoon'], ['schreef', 'Schreef'], ['machine', 'Machine']], l.font, set('font')); [...fonts.children].forEach((b, k) => { b.style.fontFamily = ['', FONTS.schreef, FONTS.machine][k]; });
+    return [mk('div', 'pair', [mk('div', 'seg bi', [B, I]), seg([['klein', 'Klein'], [undefined, 'Normaal'], ['groot', 'Groot']], l.size, set('size'))]), fonts,
+      grp('Tekstkleur', tints(l.ink, set('ink'))), ...reset(n, ['b', 'i', 'size', 'font', 'ink'], redraw)];
+  }
+  const SHAPES = [['', 'Standaard', '<path d="M7 12h10" stroke-dasharray="2 3"/>'], ['rond', 'Afgerond', '<rect x="2" y="6" width="28" height="12" rx="4"/>'], ['recht', 'Recht', '<rect x="2" y="6" width="28" height="12"/>'],
+    ['pil', 'Pil', '<rect x="2" y="6" width="28" height="12" rx="6"/>'], ['ovaal', 'Ovaal', '<ellipse cx="16" cy="12" rx="14" ry="7"/>'], ['lijn', 'Onderstreept', '<path d="M2 18h28"/><path d="M9 11h14" stroke-dasharray="2 3"/>']];
+  let part = 'fill';   // waarop de kleurkeuze slaat: vlak, rand of lijn
+  function shape(n, redraw) {
+    const l = n.look || {}, root = n === map.root, set = k => v => { put(n, k, v || undefined); redraw(); };
+    if (root && part === 'line') part = 'fill';
+    const names = { fill: 'Vlak', edge: 'Rand', line: 'Lijn' };
+    const forms = mk('div', 'chips shapes', SHAPES.map(([v, name, svg]) => { const b = btn('', (l.shape || '') === v, () => set('shape')(v), name); b.innerHTML = `<svg viewBox="0 0 32 24" aria-hidden="true">${svg}</svg>`; return b; }));
+    const out = [grp('Vorm', forms), grp('Kleur van', seg(Object.entries(names).filter(([k]) => !root || k !== 'line'), part, v => { part = v; redraw(); }), tints(l[part], set(part), { none: part === 'edge', soft: part === 'fill' }))];
+    if (part === 'line') out.push(grp('Lijn naar deze tak', seg([[undefined, 'Thema'], ['boog', 'Boog'], ['recht', 'Recht'], ['haaks', 'Haaks']], l.kind, set('kind'))));
+    return [...out, ...reset(n, ['shape', 'fill', 'edge', 'line', 'kind'], redraw)];
+  }
+  function frame(n, redraw) {
+    if (n === map.root) return [];
+    const box = tints(n.frame, v => { change(() => { if (v) n.frame = v; else delete n.frame; }); redraw(); });
+    box.firstChild.textContent = 'geen kader';
+    return [grp('Kader om deze tak met subtakken', box)];
+  }
+  // Iconen met Nederlandse zoekwoorden. Een emoji die er niet bij staat kun je in het zoekveld typen of plakken.
+  const SETS = [['Veelgebruikt', '⭐ ster favoriet belangrijk|❗ uitroepteken let op belangrijk dringend|❓ vraag vraagteken onduidelijk|💡 idee lamp inzicht|✅ klaar akkoord vinkje gedaan goed|⛔ stop verboden niet|🎯 doel roos resultaat|📅 agenda datum kalender planning|📌 punaise vastpinnen prikker|📎 paperclip bijlage|💬 gesprek bericht praten reactie|👤 persoon iemand medewerker|👥 team mensen groep collega|💶 geld euro budget kosten|📈 groei grafiek stijging trend|🚀 raket start lancering snel|❤️ hart liefde favoriet'],
+    ['Status', '🔴 rood rondje|🟠 oranje rondje|🟡 geel rondje|🟢 groen rondje|🔵 blauw rondje|🟣 paars rondje|⚫ zwart rondje|⚪ wit rondje|⚠️ waarschuwing let op risico gevaar|🚨 alarm zwaailicht spoed|❌ kruis fout nee|✔️ vinkje goed|➕ plus erbij voordeel|➖ min eraf nadeel|🚧 in uitvoering werk afzetting|⏳ wachten zandloper bezig|⌛ tijd om zandloper|⏰ wekker tijd deadline|⏱️ stopwatch tijd|🔁 herhalen terugkerend|🔄 vernieuwen bijwerken wissel|⏸️ pauze|▶️ start afspelen|⏭️ volgende overslaan|🔥 vuur heet urgent|🏁 finish einde klaar vlag|🚩 vlag rood signaal|💯 honderd perfect|🆕 nieuw|🆗 oke akkoord|🔝 top boven|🔜 binnenkort straks|♻️ hergebruik recycle duurzaam|🔒 slot dicht vertrouwelijk privacy|🔓 slot open|🔑 sleutel toegang belangrijk|🚫 verboden niet'],
+    ['Werk', '💼 koffer werk zaken|🏢 kantoor gebouw organisatie|🏛️ overheid bestuur ministerie rijk|📊 grafiek staafdiagram cijfers rapportage|📉 daling grafiek omlaag|📋 klembord lijst checklist|📝 notitie schrijven memo verslag|📄 document pagina|📑 documenten tabbladen|📁 map dossier|📂 map open dossier|🗂️ archief kaarten ordenen|🗃️ kaartenbak archief|🗄️ archiefkast|🗑️ prullenbak weg|📚 boeken kennis studie|📖 boek lezen|📓 notitieboek schrift|📰 krant nieuws|✏️ potlood schrijven|🖊️ pen schrijven tekenen|🖍️ krijt kleur|✂️ schaar knippen|📏 liniaal meten|📐 driehoek ontwerp|🔍 zoeken vergrootglas onderzoek|🔎 zoeken vergrootglas detail|🧮 telraam rekenen|⚖️ weegschaal recht wet afweging juridisch|📜 wet regeling rol|🤝 handdruk samenwerking afspraak partner|🗳️ stemmen besluit|🎓 opleiding diploma leren training|🏆 beker prijs winst succes|🥇 goud medaille eerste|🥈 zilver medaille tweede|🥉 brons medaille derde|🧭 kompas richting koers strategie|🗺️ kaart route roadmap|🧩 puzzel onderdeel samenhang|🔧 gereedschap sleutel instellen|🔨 hamer bouwen|🛠️ gereedschap bouwen onderhoud|⚙️ tandwiel instelling proces|🧱 steen bouwen fundament|🏗️ bouw kraan project|🧪 proef test experiment|🔬 microscoop onderzoek|💰 geld zak budget|💸 geld uitgaven|💳 pinpas betalen|🧾 bon factuur|🏦 bank|🛒 winkelwagen kopen inkoop|📦 pakket levering doos product|🏷️ label etiket prijs|🎁 cadeau'],
+    ['Contact en techniek', '📞 telefoon bellen klantcontact|☎️ telefoon bellen|📱 mobiel telefoon smartphone|📧 mail email e-mail|✉️ brief envelop post|📨 bericht inkomend mail|📤 uitgaand verzenden postvak|📥 inkomend ontvangen postvak|📮 brievenbus post|📣 megafoon communicatie aankondiging|📢 luidspreker melding aankondiging|🔔 bel melding herinnering|🔕 stil geen melding|💭 gedachte denken|🗨️ tekstballon reactie|🎙️ microfoon podcast interview|🎧 koptelefoon helpdesk luisteren|💻 laptop computer|🖥️ computer scherm|⌨️ toetsenbord|🖨️ printer afdrukken|💾 opslaan diskette|🌐 internet website wereld|🔗 link koppeling ketting|☁️ cloud wolk|🔋 batterij energie|🔌 stekker stroom|🤖 robot ai automatisering|🧠 brein denken kennis|📷 camera foto|🎥 video film camera|🎬 film actie|📺 televisie scherm|🎨 kunst ontwerp verf|🎵 muziek noot|🛡️ schild veiligheid beveiliging|🧯 brandblusser incident'],
+    ['Mensen', '🙂 blij glimlach tevreden|😀 lachen blij|😃 blij enthousiast|😂 lachen grappig|😍 verliefd geweldig|😎 cool zonnebril|🤔 nadenken twijfel|😐 neutraal|😕 verward twijfel|😟 bezorgd zorg|😢 verdrietig|😡 boos klacht|😱 schrik|😴 slapen moe|🥳 feest vieren|🤯 overweldigd|🙈 aap niet zien|👍 duim omhoog goed akkoord|👎 duim omlaag slecht niet|👏 applaus klappen compliment|🙌 juichen handen|🙏 dank bedankt alsjeblieft|💪 kracht sterk|👋 zwaaien hallo|👉 wijzen rechts|👀 ogen kijken bekijken|👂 oor luisteren|✋ hand stop|🤞 duimen hopen|🧑‍💼 manager kantoor|👨‍👩‍👧 gezin familie|👶 baby kind|🧑‍🏫 leraar trainer|🧑‍💻 programmeur computer|👷 bouwvakker werk|🕵️ onderzoek detective|🏃 rennen haast|🚶 lopen wandelen|🧘 rust yoga balans|💚 hart groen|💙 hart blauw|💛 hart geel|💔 hart gebroken'],
+    ['Leven en natuur', '🏠 huis thuis wonen|🏡 huis tuin|🏥 ziekenhuis zorg|🏫 school|🏭 fabriek industrie|🏖️ strand vakantie|✈️ vliegtuig reis vakantie|🚗 auto|🚆 trein ov|🚲 fiets|🚌 bus ov|🚢 schip boot|🚚 vrachtwagen levering|⛽ tanken brandstof|🅿️ parkeren|🧳 koffer reis|🌍 wereld aarde internationaal|🌱 plant groei begin duurzaam|🌳 boom natuur|🌷 tulp bloem|🌻 zonnebloem|🍀 klaver geluk|🍂 herfst blad|🌾 landbouw graan boer|☀️ zon weer zomer|🌧️ regen weer|❄️ sneeuw winter koud|⚡ bliksem energie snel|🌈 regenboog|🌙 maan nacht|💧 water druppel|🌊 golf zee water|🐶 hond|🐱 kat|🐄 koe veehouderij|🐝 bij insect|🐟 vis visserij|🦋 vlinder verandering|🐘 olifant groot|🐢 schildpad langzaam|🦉 uil wijs|☕ koffie pauze|🍽️ eten restaurant diner|🍕 pizza eten|🍎 appel fruit gezond|🎂 taart verjaardag|🍾 fles vieren|🍷 wijn|🍺 bier|🎉 feest vieren confetti|🎈 ballon feest|🎄 kerst|⚽ voetbal sport|🎾 tennis sport|🏋️ sporten fitness|🎮 spel gamen|🎲 dobbelsteen kans|🎭 theater cultuur|🎟️ ticket kaartje|💊 medicijn pil gezondheid|🩺 arts dokter gezondheid|🧹 bezem opruimen schoonmaken|🛏️ bed slapen|🛁 bad|🔭 telescoop toekomst visie|⚓ anker|💎 diamant waarde|👑 kroon koning']
+  ].map(([name, s]) => [name, s.split('|').map(x => { const k = x.indexOf(' '); return [x.slice(0, k), x.slice(k + 1)]; })]);
+  const FIRST = SETS[0][1].map(x => x[0]);
+  let recent = null;
+  const lately = () => recent ||= (() => { try { return JSON.parse(pref('icons')).filter(x => typeof x === 'string').slice(0, 12); } catch { return []; } })();
+  function setIcon(n, ic) {
+    change(() => { if (ic) n.icon = ic; else delete n.icon; });
+    if (ic) { recent = [ic, ...lately().filter(x => x !== ic)].slice(0, 12); pref('icons', JSON.stringify(recent)); }
+  }
+  const EMOJI = /\p{Extended_Pictographic}(?:\ufe0f|\p{Emoji_Modifier})?(?:\u200d\p{Extended_Pictographic}(?:\ufe0f|\p{Emoji_Modifier})?)*/u;
+  function icons(n, redraw) {
+    const q = document.createElement('input'), out = mk('div', 'icons');
+    q.type = 'search'; q.className = 'iq'; q.placeholder = 'Zoek een icoon, bijv. geld'; q.autocomplete = 'off'; q.setAttribute('aria-label', 'Zoek een icoon');
+    const chip = (ic, words) => btn(ic || 'geen', (n.icon || '') === ic, () => { setIcon(n, ic); keysBack(); redraw(); }, words || (ic ? '' : 'Geen icoon'));
+    const show = () => {
+      const t = fold(q.value).split(/\s+/).filter(Boolean), typed = EMOJI.exec(q.value)?.[0], secs = [];
+      if (!t.length) {
+        const last = lately(); secs.push(['', [chip(''), ...last.map(ic => chip(ic))]]);
+        for (const [name, list] of SETS) secs.push([name, list.map(x => chip(...x))]);
+      } else if (typed) secs.push(['', [chip(typed)]]);
+      else {
+        const hits = SETS.flatMap(([name, list]) => list.filter(([, w]) => { const ws = fold(w).split(' '); return t.every(x => ws.some(y => y.startsWith(x))); }));
+        secs.push([hits.length ? '' : 'Niets gevonden. Je kunt hier ook zelf een emoji typen of plakken.', hits.map(x => chip(...x))]);
+      }
+      out.replaceChildren(...secs.map(([name, kids]) => grp(name, mk('div', 'chips', kids))));
+    };
+    q.oninput = show;
+    q.onkeydown = e => { if (e.key !== 'Enter') return; e.preventDefault(); e.stopPropagation(); if (q.value.trim()) out.querySelector('button')?.click(); };
+    show(); return [q, out];
+  }
+  // Stijl overnemen: opmaak en kleur, niet het icoon, de prioriteit of het kader
+  const kept = () => { try { return JSON.parse(pref('style')); } catch { return null; } };
+  function copy() {
+    commitEdit(); const i = sel && info.get(sel); if (!i) return;
+    pref('style', JSON.stringify({ look: i.node.look, color: i.depth ? i.color : undefined }));
+    say(`Stijl van "${short(i.node.text)}" gekopieerd. Selecteer een andere tak en kies Plak stijl (${KEY.alt}V).`);
+  }
+  function paste() {
+    commitEdit(); const i = sel && info.get(sel), s = kept(); if (!i) return;
+    if (!s) return say(`Kopieer eerst de stijl van een tak (${KEY.alt}C).`);
+    change(() => { if (s.look) i.node.look = copyOf(s.look); else delete i.node.look; if (i.depth && s.color !== undefined && s.color !== i.color) i.node.color = s.color; });
+  }
+  return { text, shape, frame, icons, setIcon, bold, italic, copy, paste, kept, FIRST };
+})();
+
 /* ---------- Opmaak per tak (kleur, icoon, notitie, link) en thema per mindmap ---------- */
 const format = (() => {
-  const ICONS = ['⭐', '❗', '❓', '💡', '✅', '⛔', '🎯', '📅', '📌', '📎', '💬', '👤', '👥', '💶', '📈', '🚀', '❤️'];
+  const fText = document.createElement('div'), fShape = document.createElement('div');   // tekst, vorm en kader; hier opgebouwd, net als in het menu bij de tak
+  fText.className = fShape.className = 'grp'; $('fIcons').className = 'grp'; $('fIcons').parentElement.before(fText, fShape);
   let id = null;
   const node = () => id && info.get(id)?.node;
   const chip = (text, on, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.classList.toggle('on', on); b.onclick = fn; return b; };
@@ -1615,8 +1750,8 @@ const format = (() => {
       const b = chip('', k === cur, () => { change(() => { n.color = k; }); draw(); });
       b.style.background = c; b.title = 'Kleur ' + (k + 1); return b;
     }));
-    $('fIcons').replaceChildren(chip('geen', !n.icon, () => { change(() => { delete n.icon; }); draw(); }),
-      ...ICONS.map(ic => chip(ic, n.icon === ic, () => { change(() => { n.icon = ic; }); draw(); })));
+    $('fIcons').replaceChildren(...looks.icons(n, draw));
+    fText.replaceChildren(...looks.text(n, draw)); fShape.replaceChildren(...looks.shape(n, draw), ...looks.frame(n, draw));
     $('fPrio').replaceChildren(chip('geen', !n.prio, () => { change(() => { delete n.prio; }); draw(); }),
       ...PRIO.map((_, k) => prioChip(k + 1, n.prio === k + 1, () => { change(() => { n.prio = k + 1; }); draw(); })));
     files.draw();
@@ -1629,6 +1764,7 @@ const format = (() => {
     box.classList.toggle('one', !!at); kids.forEach(k => k.classList.remove('cur'));
     for (const f of at ? PART[at] || [at] : []) kids.find(k => k.contains($(f))).classList.add('cur');
     if (at === 'fStyle') $('fStyle').closest('label').previousElementSibling.classList.add('cur');
+    for (const k of kids) k.style.display = at && !k.matches('.cur, .row') ? 'none' : '';   // hier en niet in style.css: ook goed als de iPad nog een oude style.css gebruikt
     box.style.left = box.style.top = ''; box.hidden = false; $('shade').hidden = !!at; box.scrollTop = 0;
     if (!at) return;
     const r = els.get(id)?.getBoundingClientRect(), w = box.offsetWidth, h = box.offsetHeight; if (!r) return;
@@ -1710,7 +1846,7 @@ const format = (() => {
   $('tFmt').onclick = open;
   $('fmt').onsubmit = e => { e.preventDefault(); close(); };
   const closePart = () => { if (only) close(); };
-  return { close, closePart, node, draw, open, justShut, ICONS };
+  return { close, closePart, node, draw, open, justShut };
 })();
 
 /* ---------- Contextmenu: rechtermuisklik, of op touch de vinger vasthouden op een tak of element ---------- */
@@ -1723,7 +1859,8 @@ const ctx = (() => {
   const via = (id, text, key) => $(id).disabled ? null : row(text, key, () => $(id).click());   // zelfde actie als de knop onderin
   const list = rows => div('list', rows.filter(Boolean));
   const prio = n => div('chips', PRIO.map((_, k) => prioChip(k + 1, n.prio === k + 1, () => { change(() => { if (n.prio === k + 1) delete n.prio; else n.prio = k + 1; }); draw(); })));
-  let part = 'all', shutAt = 0, shutPart = '';
+  let part = 'all', shutAt = 0, shutPart = '', px = 0, py = 0;
+  const sub = what => () => open(px, py, false, what);   // van Meer naar één onderdeel, op dezelfde plek
   // part: 'all' (rechtsklik, vasthouden), 'color' en 'icon' (knoppen in de balk bij de tak) of 'more' (alles behalve kleur en iconen)
   function draw() {
     const i = sel && info.get(sel), it = !i && selItem && item(selItem), parts = [], M = KEY.mod, A = KEY.alt;
@@ -1731,10 +1868,12 @@ const ctx = (() => {
       const n = i.node, cur = i.color % COLORS.length, all = part === 'all';
       if (all || part === 'color') parts.push(i.depth ? div('chips', COLORS.map((c, k) => swatch(c, k === cur, () => change(() => { n.color = k; }))))
         : list([row('Kleurenschema…', '', () => format.open('fStyle'))]));
-      if (all || part === 'icon') parts.push(div('chips', ['', ...format.ICONS].map(ic => {
-        const b = btn(ic || 'geen', () => { change(() => { if (ic) n.icon = ic; else delete n.icon; }); draw(); });
+      if (part === 'icon') parts.push(...looks.icons(n, draw));
+      if (all) parts.push(div('chips', [...['', ...looks.FIRST].map(ic => {
+        const b = btn(ic || 'geen', () => { looks.setIcon(n, ic); draw(); });
         b.classList.toggle('on', (n.icon || '') === ic); return b;
-      })));
+      }), btn('🔍', sub('icon'), 'Meer iconen, met zoekveld')]));
+      if (part === 'text' || part === 'shape' || part === 'frame') parts.push(...looks[part](n, draw));
       if (all || part === 'prio') parts.push(prio(n));
       if (all || part === 'more') {
         const urls = linksOf(n).slice(0, 4), c = clip.get(), b = branch.get();
@@ -1742,6 +1881,8 @@ const ctx = (() => {
         parts.push(list([via('tChild', 'Subtak', 'Tab'), via('tSib', 'Tak ernaast', 'Enter'), via('tEdit', 'Bewerk', 'F2'), via('tFold', n.collapsed ? 'Uitklappen' : 'Inklappen', 'Spatie')]));
         parts.push(list([via('tTask', 'Taak…', A + 'T'), row('Notitie…', A + 'N', () => format.open('fNote')), row('Bijlage…', A + 'A', () => format.open('fFilePick')), row('Link…', A + 'L', () => format.open('fLink')),
           row('Afbeelding…', '', () => format.open('fImgPick')), row('Doorklikken…', '', () => format.open('fMap')), via('tLink', 'Verbind', '')]));
+        parts.push(list([row('Tekst…', '', sub('text'), 'Vet, cursief, grootte, lettertype en tekstkleur'), row('Vorm…', '', sub('shape'), 'Vorm, vlak, rand en lijn'), row('Icoon…', '', sub('icon')), i.parent && row('Kader…', '', sub('frame'), 'Kader om deze tak met subtakken'),
+          row('Kopieer stijl', A + 'C', looks.copy, 'Opmaak en kleur van deze tak kopiëren'), looks.kept() && row('Plak stijl', A + 'V', looks.paste, 'De gekopieerde opmaak op deze tak zetten')]));
         parts.push(list([i.parent && row('Knip', M + 'X', () => copyBranch(true)), row('Kopieer', M + 'C', () => copyBranch()),
           b && row('Plak "' + short(b.node.text, 14) + '"', M + 'V', pasteBranch, 'Plak de gekopieerde tak onder deze tak'),
           i.parent && row('Als nieuwe mindmap', '', splitOff, 'De subtakken verhuizen naar een nieuwe mindmap; deze tak klikt erheen door'),
@@ -1754,22 +1895,24 @@ const ctx = (() => {
       if (part !== 'color') parts.push(list([via('tEdit', 'Bewerk', 'F2'), via('tLink', 'Verbind', ''), via('tDel', 'Verwijder', 'Delete')]));
     } else return false;
     box.classList.toggle('small', part !== 'all' && part !== 'more');
-    box.replaceChildren(...parts); return true;
+    box.replaceChildren(...parts);
+    if (!box.hidden) box.style.top = Math.max(8, Math.min(parseFloat(box.style.top), innerHeight - 8 - box.offsetHeight)) + 'px';   // inhoud kan zijn gegroeid
+    return true;
   }
   // held: de vinger ligt nog op het scherm; het menu reageert pas kort na loslaten, anders telt het loslaten als tik op een knop
   function open(x, y, held, what = 'all') {
-    part = what; if (!draw()) return close();
+    part = what; px = x; py = y; if (!draw()) return close();
     box.hidden = false; box.style.pointerEvents = held ? 'none' : '';
     const w = box.offsetWidth, h = box.offsetHeight, d = held ? 16 : 2, m = 8;
     box.style.left = Math.max(m, x + d + w > innerWidth - m ? x - d - w : x + d) + 'px';
     box.style.top = Math.max(m, Math.min(innerHeight - m - h, y + d + h > innerHeight - m ? y - d - h : y + d)) + 'px';
   }
-  function close() { box.hidden = true; }
+  function close() { const typing = box.contains(document.activeElement); box.hidden = true; if (typing) keysBack(); }
   const justShut = what => shutPart === what && Date.now() - shutAt < 600;   // tik op dezelfde knop: het menu is net gesloten en blijft dicht
   const release = () => setTimeout(() => { box.style.pointerEvents = ''; }, 300);
   document.addEventListener('pointerdown', e => { if (!box.hidden && !box.contains(e.target)) { close(); shutAt = Date.now(); shutPart = part; } }, true);
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !box.hidden) { e.stopImmediatePropagation(); close(); } }, true);
-  addEventListener('resize', close); canvas.addEventListener('wheel', close, { passive: true });
+  addEventListener('resize', () => { if (!box.contains(document.activeElement)) close(); }); canvas.addEventListener('wheel', close, { passive: true });
   return { open, close, release, justShut };
 })();
 
@@ -1779,6 +1922,8 @@ const mini = (() => {
     claude: '<path d="M12 3l1.9 5.6L19.5 10.500l-5.600 1.900L12 18l-1.900-5.600L4.500 10.500l5.600-1.900z"/><path d="M19 16v4M17 18h4"/>',
     color: '<path d="M12 3a9 9 0 1 0 0 18c1.700 0 2-1.200 1.500-2.300-.6-1.300.2-2.700 1.700-2.700H18a3 3 0 0 0 3-3c0-5.500-4-10-9-10z"/><circle cx="7.500" cy="12" r="1"/><circle cx="10" cy="7.700" r="1"/><circle cx="15" cy="8" r="1"/>',
     icon: '<circle cx="12" cy="12" r="9"/><path d="M8.500 14.500c1.800 2.300 5.200 2.300 7 0M9 9.500v.1M15 9.500v.1"/>',
+    text: '<path d="M5 19L11.500 5h1L19 19M7.500 14h9"/>',
+    shape: '<rect x="3" y="4" width="12" height="9" rx="2"/><ellipse cx="15.500" cy="15.500" rx="5.500" ry="4.500"/>',
     prio: '<path d="M6 21V4M6 4.500h11l-2.500 4 2.500 4H6"/>',
     note: '<path d="M5 4h14v11l-5 5H5z"/><path d="M14 20v-5h5M8.500 9h7M8.500 12.500h4"/>',
     link: '<path d="M10 14a4 4 0 0 0 5.700 0l3-3A4 4 0 0 0 13 5.300l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3a4 4 0 0 0 5.700 5.700l1-1"/>',
@@ -1793,7 +1938,7 @@ const mini = (() => {
   const menu = what => b => { if (ctx.justShut(what)) return; const r = b.getBoundingClientRect(), q = box.getBoundingClientRect(); ctx.open(what === 'more' ? r.right : r.left, q.bottom + 4, false, what); };
   const part = at => () => { if (!format.justShut(at)) format.open(at); };
   const DEFS = [   // [icoon, naam, actie, klasse]: 'n' = alleen voor takken, 'w' = niet op een telefoon (staat dan achter Meer)
-    ['claude', 'Claude denkt mee', () => { if ($('ai').hidden) $('tAi').click(); }, 'n'], ['color', 'Kleur', menu('color'), ''], ['icon', 'Icoon', menu('icon'), 'n'], ['prio', 'Prioriteit', menu('prio'), 'n'],
+    ['claude', 'Claude denkt mee', () => { if ($('ai').hidden) $('tAi').click(); }, 'n'], ['color', 'Kleur', menu('color'), ''], ['text', 'Tekst', menu('text'), 'n w'], ['shape', 'Vorm, rand en lijn', menu('shape'), 'n w'], ['icon', 'Icoon', menu('icon'), 'n'], ['prio', 'Prioriteit', menu('prio'), 'n'],
     ['img', 'Afbeelding', part('fImgPick'), 'n w'], ['file', `Bijlage (${KEY.alt}A)`, part('fFilePick'), 'n w'], ['link', `Link (${KEY.alt}L)`, part('fLink'), 'n'],
     ['note', `Notitie (${KEY.alt}N)`, part('fNote'), 'n'], ['task', `Taak (${KEY.alt}T)`, () => $('tTask').click(), 'n'], ['join', 'Verbind met een andere tak', () => $('tLink').click(), 'w'], ['more', 'Meer', menu('more'), '']
   ];
