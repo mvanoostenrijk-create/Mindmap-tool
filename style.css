@@ -394,3 +394,9 @@ body { position: fixed; inset: 0; height: auto; }
   #ctx kbd { display: none; }
 }
 #peekFiles:empty { display: none; }
+#canvas:focus { outline: none; }
+/* Eén onderdeel van het opmaakvenster, bij de tak */
+#fmt.one { transform: none; width: min(340px, calc(100vw - 16px)); gap: 8px; padding: 12px; }
+#fmt.one > :not(.cur):not(.row) { display: none; }
+#fLinkMsg { margin: 0; font-size: 13px; color: var(--muted); }
+#fLinkMsg:empty { display: none; }
