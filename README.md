@@ -56,9 +56,22 @@ De titel van een mindmap is de tekst van het middelste blok.
 | Tak verwijderen | Delete of Backspace | Knop "Verwijder" |
 | In- of uitklappen | Spatie | Rondje naast de tak, of knop "Klap in/uit" |
 | Navigeren tussen takken | Pijltjestoetsen | |
+| Knippen, kopiëren en plakken | Ctrl+X, Ctrl+C, Ctrl+V | Balk bij de tak → Meer |
+| Taak, notitie, bijlage, link | Alt+Shift+T, N, A, L | Balk bij de tak |
+| Zoeken in deze mindmap | Ctrl+F | Vergrootglas linksboven |
 | Menu met opmaak en acties | Esc sluit het menu | Rechtermuisklik op een tak of element; op iPad of telefoon de vinger even (een halve seconde) stil op de tak houden |
 | Ongedaan maken | Ctrl+Z | ↶ |
 | Opnieuw uitvoeren | Ctrl+Y of Ctrl+Shift+Z | ↷ |
+
+Op een Mac of iPad met toetsenbord gebruik je ⌘ in plaats van Ctrl en ⌥⇧ in plaats van Alt+Shift.
+
+**Balk bij de tak:** klik of tik op een tak en er verschijnt meteen een balk met Claude, kleur, icoon en prioriteit, afbeelding, bijlage, link, notitie, taak en verbinden. De knop met de drie puntjes (Meer) toont de overige functies, met de sneltoets erachter. Op een telefoon staan afbeelding, bijlage en verbinden achter Meer. Tik nog eens op dezelfde tak of op de achtergrond om de balk weg te halen. Werk je verder met het toetsenbord, dan verdwijnt hij vanzelf. De balk onderin bevat alleen nog wat je steeds nodig hebt; "Verwijder" verschijnt daar als je een pijl of whiteboard-element selecteert.
+
+**Kopiëren en plakken:** een tak gaat mee met alle subtakken, notities, afbeeldingen en bijlagen, ook naar een andere mindmap. Selecteer de tak waar hij onder moet en plak. Bij knippen gaan ook de koppeling met Todoist en de verbindingspijlen mee; een kopie krijgt geen Todoist-koppeling, want een Todoist-taak hoort bij één tak. De tekst staat ook op het klembord, zodat je hem ingesprongen in Word of een mail kunt plakken. Heb je intussen iets anders gekopieerd, dan plak je de tak via Meer → Plak.
+
+**Tak als nieuwe mindmap:** Meer → "Als nieuwe mindmap". De subtakken verhuizen naar een nieuwe mindmap in dezelfde map; de tak zelf blijft staan en klikt erheen door. Ongedaan maken zet de subtakken terug, maar de nieuwe mindmap blijft bestaan; verwijder die zelf. Verbindingen met takken die achterblijven vervallen, en doorklikken vanuit andere mindmaps naar een verhuisde subtak werkt niet meer.
+
+**Zoeken in de mindmap:** het vergrootglas of Ctrl+F zoekt in tekst, notities, links en bijlagenamen. Enter gaat naar de volgende treffer, Shift+Enter naar de vorige; ingeklapte takken gaan vanzelf open.
 
 **Verplaatsen:** sleep een tak naar een andere tak. Loslaten op het midden van een tak maakt er een subtak van; loslaten op de boven- of onderrand zet hem ervoor of erna. Sleep je een tak naar de linker- of rechterhelft van het midden, dan komt hij aan die kant. Op de iPad mag je de vinger eerst even vasthouden: komt het contextmenu op, schuif dan gewoon door; het menu verdwijnt en de tak gaat mee.
 
@@ -66,7 +79,7 @@ De titel van een mindmap is de tekst van het middelste blok.
 
 ## Opmaak
 
-Selecteer een tak en klik op "Opmaak". Sneller: klik met de rechtermuisknop op de tak, of houd op de iPad je vinger even stil op de tak. Dan verschijnt een menu met de kleuren, iconen en prioriteiten (meteen te kiezen; tik nogmaals op de gekozen prioriteit om hem weg te halen; het menu blijft open zodat je ook beide kunt doen), knoppen die het opmaakvenster openen bij afbeelding, bijlage, notitie, link, doorklikken of thema, en de gewone knoppen zoals "+ Subtak" en "Verwijder". Op een whiteboard-element toont het menu de kleuren, "Bewerk", "Verbind" en "Verwijder". Klik ernaast of druk op Esc om het menu te sluiten. Rechtsklikken op de lege achtergrond of in tekst die je aan het bewerken bent geeft het gewone menu van de browser.
+Klik op een tak en gebruik de balk die verschijnt; via Meer → "Alle opmaak…" opent het volledige venster. Ook mogelijk: klik met de rechtermuisknop op de tak, of houd op de iPad je vinger even stil op de tak. Dan verschijnt een menu met de kleuren, iconen en prioriteiten (meteen te kiezen; tik nogmaals op de gekozen prioriteit om hem weg te halen; het menu blijft open zodat je ook beide kunt doen), knoppen die het opmaakvenster openen bij afbeelding, bijlage, notitie, link, doorklikken of thema, en de gewone knoppen zoals "+ Subtak" en "Verwijder". Op een whiteboard-element toont het menu de kleuren, "Bewerk", "Verbind" en "Verwijder". Klik ernaast of druk op Esc om het menu te sluiten. Rechtsklikken op de lege achtergrond of in tekst die je aan het bewerken bent geeft het gewone menu van de browser.
 
 - **Kleur:** geldt voor de tak en alle takken eronder.
 - **Icoon:** verschijnt vóór de tekst.
@@ -83,9 +96,9 @@ Een tak kan verwijzen naar een andere mindmap of naar één bepaalde tak daarin,
 
 | Wat | Hoe |
 |---|---|
-| Tak koppelen via de lijst | Selecteer de tak, Opmaak → "Doorklikken naar mindmap" en kies de mindmap. Mindmaps in een map staan gegroepeerd onder de naam van die map |
-| Tak koppelen via het overzicht | Selecteer de tak, Opmaak → "Kies uit overzicht…". Het overzicht opent met bovenaan "Kies de mindmap waar … naar doorklikt"; zoeken en mappen werken gewoon. Tik op een kaart en je bent terug bij je tak, nu gekoppeld. "Annuleren" of Esc laat alles zoals het was |
-| Koppelen aan een subtak in een andere mindmap | Klik met rechts (iPad: vinger vasthouden) op de tak waar je naartoe wilt en kies "🗺 Kopieer koppeling". Open de andere mindmap, selecteer de tak die moet doorklikken en tik onderin op "🗺 Koppel deze tak aan …" |
+| Tak koppelen via de lijst | Selecteer de tak, Meer → Alle opmaak → "Doorklikken naar mindmap" en kies de mindmap. Mindmaps in een map staan gegroepeerd onder de naam van die map |
+| Tak koppelen via het overzicht | Selecteer de tak, Meer → Alle opmaak → "Kies uit overzicht…". Het overzicht opent met bovenaan "Kies de mindmap waar … naar doorklikt"; zoeken en mappen werken gewoon. Tik op een kaart en je bent terug bij je tak, nu gekoppeld. "Annuleren" of Esc laat alles zoals het was |
+| Koppelen aan een subtak in een andere mindmap | Klik met rechts (iPad: vinger vasthouden) op de tak waar je naartoe wilt en kies "Kopieer koppeling". Open de andere mindmap, selecteer de tak die moet doorklikken en tik onderin op "🗺 Koppel deze tak aan …" |
 | Hetzelfde via Opmaak | Kies bij "Doorklikken naar mindmap" de mindmap; daaronder verschijnt een tweede lijst met alle takken. "Hele mindmap" laat de koppeling naar de mindmap als geheel gaan. Of tik op "Kies uit overzicht…", zoek de tak op en tik op de treffer |
 | Tak koppelen aan een nieuwe mindmap | Kies in de lijst "+ Nieuwe mindmap". Die krijgt de tekst van de tak als titel en komt in dezelfde map als de huidige mindmap |
 | Koppeling kopiëren in het overzicht | Tik op 🔗 op de kaart van de mindmap waar je naartoe wilt doorklikken |
@@ -93,7 +106,7 @@ Een tak kan verwijzen naar een andere mindmap of naar één bepaalde tak daarin,
 | Adres van een mindmap gebruiken | Plak het adres van een mindmap (bijvoorbeeld uit een bladwijzer) in het veld Link bij Opmaak: het wordt een doorklik in plaats van een weblink. Met Ctrl+V buiten een tekstveld maakt hetzelfde adres een nieuwe gekoppelde subtak |
 | Doorklikken | Selecteer de tak en tik onderin op "🗺 Open …", of druk Ctrl+Enter |
 | Terug | Knop "← <titel>" linksboven, of de terug-knop van de browser. Na meerdere doorklikken ga je stap voor stap terug. Klikte je door naar een tak, dan kom je weer uit bij de tak waar je vandaan kwam |
-| Koppeling weghalen | Opmaak → "Doorklikken naar mindmap" → "Geen" |
+| Koppeling weghalen | Meer → Alle opmaak → "Doorklikken naar mindmap" → "Geen" |
 
 De gekopieerde koppeling geldt alleen op het apparaat waar je hem kopieerde en verdwijnt na één keer plakken; 🔗 zet daarnaast ook het adres van de mindmap op het klembord. Een gekoppelde tak krijgt een 🗺. De koppeling gaat mee naar je andere apparaten en staat in de tekstexport als "(→ mindmap "titel")". Verwijder je de mindmap waar een tak naar verwijst, dan blijft de 🗺 staan en meldt de knop onderin dat de mindmap niet op dit apparaat staat; haal de koppeling dan weg of kies een andere. Een koppeling naar een subtak blijft werken als je die subtak hernoemt of verplaatst binnen zijn mindmap; verwijder je hem, dan opent de knop de mindmap zelf en meldt dat de tak niet meer bestaat. Een koppeling werkt één kant op. Een back-up terugzetten maakt een kopie met een nieuw adres: koppelingen naar het origineel wijzen niet vanzelf naar die kopie.
 
@@ -103,7 +116,7 @@ Aan elke tak kun je bestanden hangen van elk type: pdf, Word, Excel, PowerPoint,
 
 | Wat | Hoe |
 |---|---|
-| Bijlage toevoegen | Opmaak → "Bestand toevoegen"; meerdere tegelijk kan |
+| Bijlage toevoegen | Meer → Alle opmaak → "Bestand toevoegen"; meerdere tegelijk kan |
 | Bijlage openen | Selecteer de tak en klik onderin op de bijlage, of open hem via Opmaak |
 | Bijlage verwijderen | Opmaak → ✕ achter de bijlage, daarna "Zeker?" |
 
@@ -113,7 +126,7 @@ Bijlagen staan in je online opslag bij Supabase, niet op het apparaat. Je moet d
 
 ## Stockfoto's
 
-Opmaak → "Stockfoto zoeken", typ een zoekwoord en tik op een foto. Engelse zoekwoorden geven vaak meer resultaat. De naam van de maker verschijnt als je met de muis op de afbeelding staat.
+Meer → Alle opmaak → "Stockfoto zoeken", typ een zoekwoord en tik op een foto. Engelse zoekwoorden geven vaak meer resultaat. De naam van de maker verschijnt als je met de muis op de afbeelding staat.
 
 - **Zonder sleutel** zoekt de app in Openverse en toont alleen rechtenvrije afbeeldingen (CC0 en publiek domein). Geen account nodig.
 - **Met een Pexels-sleutel** zoekt de app in Pexels. Vraag een gratis sleutel aan op pexels.com/api en plak die per apparaat onder ☰ → "Pexels-sleutel".
@@ -124,7 +137,7 @@ Een verbinding is een gestippelde pijl tussen twee takken die niet onder elkaar 
 
 | Wat | Hoe |
 |---|---|
-| Verbinding maken | Selecteer de begintak, klik op "Verbind" en tik op de doeltak |
+| Verbinding maken | Selecteer de begintak, klik op Verbind in de balk bij de tak en tik op de doeltak |
 | Annuleren | Esc, of tik op de achtergrond |
 | Verbinding verwijderen | Tik op de pijl en druk op Delete, of klik op "Verwijder" |
 
@@ -141,7 +154,7 @@ Naast de takken kun je losse elementen vrij op het doek zetten. Tik onderin op "
 | Groter of kleiner maken | Sleep het blauwe bolletje rechtsonder aan het geselecteerde element |
 | Tekst wijzigen | Dubbelklik of dubbeltik, F2 of "Bewerk". Enter is klaar, Shift+Enter een nieuwe regel |
 | Kleur kiezen | Selecteer het element en tik op een kleur in de balk |
-| Pijl trekken | Selecteer een element of tak, tik op "Verbind" en daarna op het doel (element of tak) |
+| Pijl trekken | Selecteer een element of tak, tik op Verbind in de balk ernaast en daarna op het doel (element of tak) |
 | Verwijderen | Selecteer het element, daarna Delete of "Verwijder" |
 | Meerdere elementen selecteren | Met de muis: Shift ingedrukt houden en elementen aanklikken, of met Shift een kader over de achtergrond slepen. Op een aanraakscherm: zet "☑ Meerdere" aan in de balk en tik de elementen aan of sleep een kader |
 | Groep verplaatsen, kleuren of verwijderen | Sleep één van de geselecteerde elementen, gebruik de pijltjestoetsen, kies een kleur of druk op Delete |
@@ -180,7 +193,7 @@ Claude in je claude.ai-project kan je mindmaps ook lezen en vullen, net als je T
 
 ## Thema
 
-In hetzelfde venster stel je het thema van de hele mindmap in. Het thema hoort bij de mindmap en gaat mee naar je andere apparaten.
+Via Meer → "Thema…" stel je het thema van de hele mindmap in. Het thema hoort bij de mindmap en gaat mee naar je andere apparaten.
 
 - **Stijl:** Omlijnd, Gevuld of Minimaal.
 - **Lijnen:** Gebogen, Recht of Haaks.
@@ -217,10 +230,10 @@ De app heeft geen eigen vingerafdruk-login; de wachtwoordmanager van je apparaat
 
 **Eenmalig koppelen, per apparaat:** kopieer in Todoist je API-token (Instellingen → Integraties → Ontwikkelaar). Plak het in de app onder ☰ → "Todoist API-token" en klik op "Koppel Todoist". Het token blijft op dat apparaat.
 
-**Taak maken:** selecteer een tak en klik op "✓ Taak". Kies bovenin "In Todoist" of "Alleen in mindmap" (de app onthoudt je laatste keuze per apparaat; zonder Todoist-koppeling is het altijd "Alleen in mindmap").
+**Taak maken:** klik op een tak en daarna op Taak in de balk. Kies bovenin "In Todoist" of "Alleen in mindmap" (de app onthoudt je laatste keuze per apparaat; zonder Todoist-koppeling is het altijd "Alleen in mindmap").
 
 - **In Todoist:** kies project, deadline in gewone taal ("morgen", "vrijdag", "17 nov") en prioriteit. De taak krijgt in Todoist de omschrijving "Uit mindmap: <titel>".
-- **Alleen in mindmap:** de tekst van de tak is de taak; kies een deadline (datum) en prioriteit. Er gaat niets naar Todoist. Klik opnieuw op "✓ Taak" om de deadline of prioriteit te wijzigen, de taak af te ronden ("Afgerond"/"Heropen") of te verwijderen. Afvinken kan ook in het takenoverzicht.
+- **Alleen in mindmap:** de tekst van de tak is de taak; kies een deadline (datum) en prioriteit. Er gaat niets naar Todoist. Klik opnieuw op Taak om de deadline of prioriteit te wijzigen, de taak af te ronden ("Afgerond"/"Heropen") of te verwijderen. Afvinken kan ook in het takenoverzicht.
 
 **Status in de mindmap:**
 
@@ -230,7 +243,7 @@ De app heeft geen eigen vingerafdruk-login; de wachtwoordmanager van je apparaat
 | ☑ en doorgestreept | Taak is afgerond in Todoist |
 | ⚠ | Taak bestaat niet meer in Todoist |
 
-De status wordt opgehaald bij het openen van een mindmap, bij terugkeer naar de app en elke vijf minuten. Klik opnieuw op "✓ Taak" voor de status, een link naar de taak en de knop "Ontkoppel". Todoist-taken vink je af in Todoist zelf.
+De status wordt opgehaald bij het openen van een mindmap, bij terugkeer naar de app en elke vijf minuten. Klik opnieuw op Taak voor de status, een link naar de taak en de knop "Ontkoppel". Todoist-taken vink je af in Todoist zelf.
 
 ### Takenoverzicht
 

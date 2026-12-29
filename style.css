@@ -344,3 +344,53 @@ body { position: fixed; inset: 0; height: auto; }
 .tchips button { border-radius: 999px; padding: 4px 12px; }
 .tchips button.late { color: var(--danger); border-color: var(--danger); }
 .tchips button.on { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+
+/* Zwevende balken: het doek vult het scherm, de knoppen liggen erop */
+#stage { position: relative; }
+#ai { padding-top: max(16px, env(safe-area-inset-top)); }
+#pane { position: relative; flex: 1; min-width: 0; overflow: hidden; }
+#canvas { position: absolute; inset: 0; }
+#top { position: absolute; z-index: 3; left: 0; right: 0; top: 0; justify-content: space-between; gap: 8px; pointer-events: none;
+  padding: 10px; padding-top: max(10px, env(safe-area-inset-top)); background: none; border: 0; }
+.bar { display: flex; align-items: center; gap: 2px; min-width: 0; padding: 4px; pointer-events: auto; background: var(--surface);
+  border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 2px 10px rgba(0, 0, 0, .1); }
+#topR { flex: none; }
+#top button, #tools button { border-color: transparent; background: none; border-radius: 10px; }
+#top button { padding: 6px; }
+#bFind { font-size: 22px; line-height: 1; }
+#title { flex: 0 1 auto; max-width: 340px; }
+#dock { position: absolute; z-index: 3; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none;
+  padding: 0 10px max(10px, env(safe-area-inset-bottom)); }
+#dock > * { pointer-events: auto; max-width: 100%; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 2px 10px rgba(0, 0, 0, .1); }
+#tools { gap: 2px; padding: 4px; }
+#peek { max-width: min(720px, 100%); padding: 8px 14px; }
+#tools .alt { display: none; }
+#tDel { margin: 0; }
+#tools #tBoard.on { border-color: var(--accent); }
+@media (hover: hover) { #top button:not(:disabled):hover, #tools button:not(:disabled):hover, #mini button:hover { background: var(--bg); } }
+#mini { position: absolute; z-index: 2; left: 0; top: 0; display: flex; gap: 2px; padding: 4px; background: var(--surface); border: 1px solid var(--line);
+  border-radius: 14px; box-shadow: 0 6px 22px rgba(0, 0, 0, .2); }
+#mini button { min-width: 40px; padding: 8px; border-color: transparent; background: none; border-radius: 10px; }
+#mini svg { display: block; width: 22px; height: 22px; margin: auto; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+#mini [data-do="claude"] { color: var(--accent); }
+#mini.item .n { display: none; }
+#find { position: absolute; z-index: 4; right: 10px; top: calc(max(10px, env(safe-area-inset-top)) + 58px); display: flex; align-items: center; gap: 4px; width: min(420px, calc(100% - 20px)); padding: 6px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 4px 16px rgba(0, 0, 0, .15); }
+#findQ { flex: 1; min-width: 0; }
+#findN { flex: none; font-size: 13px; color: var(--muted); white-space: nowrap; }
+#find button { flex: none; min-width: 36px; padding: 6px; border-color: transparent; background: none; }
+#ctx { width: min(440px, calc(100vw - 16px)); }
+#ctx.small { width: min(330px, calc(100vw - 16px)); }
+#ctx .list:first-child { padding-top: 0; border-top: 0; }
+#ctx .list button { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; overflow: hidden; }
+#ctx kbd { flex: none; padding: 1px 6px; font: 12px system-ui, sans-serif; color: var(--muted); background: var(--bg); border-radius: 6px; }
+@media (max-width: 700px) {
+  #ai { position: absolute; z-index: 5; right: 0; top: 0; bottom: 0; }
+  #mini .w, #bOut, #bIn { display: none; }
+  #top { gap: 6px; }
+  #top button { min-width: 36px; padding: 4px; }
+  #title { margin: 0 2px; }
+  #tools { justify-content: flex-start; }
+  #ctx kbd { display: none; }
+}
+#peekFiles:empty { display: none; }
