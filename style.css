@@ -422,3 +422,12 @@ body { position: fixed; inset: 0; height: auto; }
 .icons .chips button { font-size: 18px; }
 .icons .chips button[aria-label="Geen icoon"] { font-size: 13px; }
 #mini { flex-wrap: wrap; max-width: calc(100% - 16px); }
+/* Eerdere versies */
+#vers p { margin: 0; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+.vlist { display: flex; flex-direction: column; gap: 4px; max-height: 32vh; overflow-y: auto; }
+.vlist b { margin-top: 6px; font-size: 13px; }
+.vlist button { display: flex; flex-shrink: 0; gap: 10px; align-items: baseline; text-align: left; white-space: normal; }
+.vlist button.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.vlist small { color: var(--muted); }
+.vview { display: flex; flex-direction: column; gap: 6px; }
+.sug .dot { display: inline-block; width: 12px; height: 12px; margin-right: 6px; border: 1px solid var(--line); border-radius: 50%; vertical-align: -1px; }

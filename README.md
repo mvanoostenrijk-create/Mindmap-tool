@@ -180,9 +180,10 @@ Klik op "✨ Claude" voor het zijpaneel.
 - **Stel subtakken voor:** aanvullingen bij de geselecteerde tak.
 - **Wat ontbreekt?:** aanvullingen voor de hele mindmap.
 - **Verbeter de structuur:** Claude verplaatst, hernoemt en voegt samen waar dat de opbouw duidelijker maakt.
+- **Kleur en opmaak:** Claude stelt kleuren, vormen, kaders, iconen of een ander thema voor. Vraag het ook gericht, bijvoorbeeld "geef alles met een risico een rood vlak".
 - **Eigen vraag of opdracht:** typ hem onderin, bijvoorbeeld "zet alles over kosten onder één tak".
 
-Claude kan takken toevoegen, hernoemen, verplaatsen, verwijderen en van een notitie voorzien. Hij voert niets zelf uit: de wijzigingen verschijnen als lijst met vinkjes, verwijderingen in rood. Met "Voer geselecteerde uit" gaan ze in één keer de mindmap in, en één keer ↶ of Ctrl+Z maakt alles weer ongedaan.
+Claude kan takken toevoegen, hernoemen, verplaatsen, verwijderen, van een notitie voorzien en opmaken. Hij voert niets zelf uit: de wijzigingen verschijnen als lijst met vinkjes, verwijderingen in rood. Met "Voer geselecteerde uit" gaan ze in één keer de mindmap in, en één keer ↶ of Ctrl+Z maakt alles weer ongedaan.
 
 Bij elke vraag gaat de volledige tekst van de mindmap, inclusief notities, naar Anthropic. Een grote mindmap kost daardoor meer per vraag.
 
@@ -274,6 +275,14 @@ Onder ☰, met een mindmap geopend:
 - **Kopieer tekst:** dezelfde lijst naar het klembord.
 
 Afbeelding en PDF tonen wat je ziet: ingeklapte takken blijven dicht. De tekstexport bevat altijd alles. Op de iPad opent het deelmenu in plaats van een download.
+
+## Eerdere versies
+
+Onder ☰ → "Eerdere versies" staan eerdere standen van de geopende mindmap. Tik op een versie: je ziet een miniatuur en welke takken terugkomen, verdwijnen of een andere tekst krijgen. "Zet terug" vervangt de mindmap door die versie; met ↶ maak je dat ongedaan, en de stand van vóór het terugzetten blijft ook bewaard.
+
+- De app bewaart vanzelf een versie als je de mindmap opent, tijdens het werken hooguit eens per 10 minuten, en vlak voordat Claude iets wijzigt of een nieuwere versie van een ander apparaat binnenkomt.
+- De nieuwste 20 versies blijven allemaal staan, daarvoor één per dag, tot 60 in totaal.
+- De versies staan alleen op dit apparaat en synchroniseren niet mee. Verwijder je de mindmap, dan verdwijnen ook de versies.
 
 ## Back-up
 
