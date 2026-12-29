@@ -79,21 +79,23 @@ Selecteer een tak en klik op "Opmaak". Sneller: klik met de rechtermuisknop op d
 
 ## Doorklikken naar een andere mindmap
 
-Een tak kan verwijzen naar een andere mindmap, bijvoorbeeld een overzichtsmindmap met per project een tak die doorklikt naar de mindmap van dat project.
+Een tak kan verwijzen naar een andere mindmap of naar één bepaalde tak daarin, bijvoorbeeld een overzichtsmindmap met per project een tak die doorklikt naar de mindmap van dat project.
 
 | Wat | Hoe |
 |---|---|
 | Tak koppelen via de lijst | Selecteer de tak, Opmaak → "Doorklikken naar mindmap" en kies de mindmap. Mindmaps in een map staan gegroepeerd onder de naam van die map |
 | Tak koppelen via het overzicht | Selecteer de tak, Opmaak → "Kies uit overzicht…". Het overzicht opent met bovenaan "Kies de mindmap waar … naar doorklikt"; zoeken en mappen werken gewoon. Tik op een kaart en je bent terug bij je tak, nu gekoppeld. "Annuleren" of Esc laat alles zoals het was |
+| Koppelen aan een subtak in een andere mindmap | Klik met rechts (iPad: vinger vasthouden) op de tak waar je naartoe wilt en kies "🗺 Kopieer koppeling". Open de andere mindmap, selecteer de tak die moet doorklikken en tik onderin op "🗺 Koppel deze tak aan …" |
+| Hetzelfde via Opmaak | Kies bij "Doorklikken naar mindmap" de mindmap; daaronder verschijnt een tweede lijst met alle takken. "Hele mindmap" laat de koppeling naar de mindmap als geheel gaan. Of tik op "Kies uit overzicht…", zoek de tak op en tik op de treffer |
 | Tak koppelen aan een nieuwe mindmap | Kies in de lijst "+ Nieuwe mindmap". Die krijgt de tekst van de tak als titel en komt in dezelfde map als de huidige mindmap |
 | Koppeling kopiëren in het overzicht | Tik op 🔗 op de kaart van de mindmap waar je naartoe wilt doorklikken |
-| Gekopieerde koppeling plakken | Open de andere mindmap, selecteer de tak waar hij onder moet en tik onderin op "🗺 Plak koppeling naar …" (of Ctrl+V). Er komt een nieuwe subtak met de titel van die mindmap, al gekoppeld. Is er geen tak geselecteerd, dan komt hij onder het midden. ✕ naast de knop gooit de gekopieerde koppeling weg |
+| Gekopieerde koppeling plakken | Open de andere mindmap, selecteer een tak en kies onderin: "🗺 Koppel deze tak aan …" koppelt die tak zelf, "+ Plak als nieuwe subtak" (of Ctrl+V) maakt eronder een nieuwe, gekoppelde subtak met de titel van de mindmap of de tekst van de gekopieerde tak. Is er geen tak geselecteerd, dan komt de nieuwe subtak onder het midden. ✕ naast de knoppen gooit de gekopieerde koppeling weg |
 | Adres van een mindmap gebruiken | Plak het adres van een mindmap (bijvoorbeeld uit een bladwijzer) in het veld Link bij Opmaak: het wordt een doorklik in plaats van een weblink. Met Ctrl+V buiten een tekstveld maakt hetzelfde adres een nieuwe gekoppelde subtak |
 | Doorklikken | Selecteer de tak en tik onderin op "🗺 Open …", of druk Ctrl+Enter |
-| Terug | Knop "← <titel>" linksboven, of de terug-knop van de browser. Na meerdere doorklikken ga je stap voor stap terug |
+| Terug | Knop "← <titel>" linksboven, of de terug-knop van de browser. Na meerdere doorklikken ga je stap voor stap terug. Klikte je door naar een tak, dan kom je weer uit bij de tak waar je vandaan kwam |
 | Koppeling weghalen | Opmaak → "Doorklikken naar mindmap" → "Geen" |
 
-De gekopieerde koppeling geldt alleen op het apparaat waar je hem kopieerde en verdwijnt na één keer plakken; 🔗 zet daarnaast ook het adres van de mindmap op het klembord. Een gekoppelde tak krijgt een 🗺. De koppeling gaat mee naar je andere apparaten en staat in de tekstexport als "(→ mindmap "titel")". Verwijder je de mindmap waar een tak naar verwijst, dan blijft de 🗺 staan en meldt de knop onderin dat de mindmap niet op dit apparaat staat; haal de koppeling dan weg of kies een andere. Een back-up terugzetten maakt een kopie met een nieuw adres: koppelingen naar het origineel wijzen niet vanzelf naar die kopie.
+De gekopieerde koppeling geldt alleen op het apparaat waar je hem kopieerde en verdwijnt na één keer plakken; 🔗 zet daarnaast ook het adres van de mindmap op het klembord. Een gekoppelde tak krijgt een 🗺. De koppeling gaat mee naar je andere apparaten en staat in de tekstexport als "(→ mindmap "titel")". Verwijder je de mindmap waar een tak naar verwijst, dan blijft de 🗺 staan en meldt de knop onderin dat de mindmap niet op dit apparaat staat; haal de koppeling dan weg of kies een andere. Een koppeling naar een subtak blijft werken als je die subtak hernoemt of verplaatst binnen zijn mindmap; verwijder je hem, dan opent de knop de mindmap zelf en meldt dat de tak niet meer bestaat. Een koppeling werkt één kant op. Een back-up terugzetten maakt een kopie met een nieuw adres: koppelingen naar het origineel wijzen niet vanzelf naar die kopie.
 
 ## Bijlagen
 

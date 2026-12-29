@@ -51,6 +51,7 @@ const store = (() => {
     gone() { return JSON.parse(get(K + 'gone') || '{}'); },   // lokaal verwijderd, nog door te geven aan de cloud
     setGone(g) { set(K + 'gone', JSON.stringify(g)); },
     title(id) { return idx().find(x => x.id === id)?.title; },   // synchroon, voor knoppen en export
+    stamp(id) { return idx().find(x => x.id === id)?.updated; },
     getLast() { return get(K + 'last'); },
     setLast(id) { set(K + 'last', id); }
   };
@@ -115,13 +116,31 @@ const clip = (() => {
     set(v) { mem = v; try { v ? localStorage.setItem('mm:clip', JSON.stringify(v)) : localStorage.removeItem('mm:clip'); } catch {} }
   };
 })();
-// Adres van een mindmap in deze app (…/#m=<id>) → id, anders null
+// Adres van een mindmap (…/#m=<id>) of van een tak daarin (…/#m=<id>&n=<tak-id>) in deze app → {id, spot}, anders null
+const addrOf = (id, spot) => '#m=' + id + (spot ? '&n=' + spot : '');
 const mapIdOf = s => {
   try {
     const u = new URL(String(s).trim()), here = new URL(location.href), path = x => x.pathname.replace(/index\.html$/, '');
-    return u.origin === here.origin && path(u) === path(here) && new URLSearchParams(u.hash.slice(1)).get('m') || null;
+    const q = new URLSearchParams(u.hash.slice(1)), id = u.origin === here.origin && path(u) === path(here) && q.get('m');
+    return id ? { id, spot: q.get('n') || undefined } : null;
   } catch { return null; }
 };
+// Doel van een doorklik: `node.map` = mindmap, `node.spot` = tak (of whiteboard-element) daarin; zonder spot de hele mindmap
+const setJump = (n, id, spot) => { if (id) n.map = id; else delete n.map; if (id && spot) n.spot = spot; else delete n.spot; };
+const findIn = (m, id) => (function f(n) { return n.id === id ? n : n.children.reduce((a, k) => a || f(k), null); })(m.root) || (m.items || []).find(i => i.id === id) || null;
+const short = (t, k = 30) => { t = (t || '').trim().replace(/\s+/g, ' ') || '(leeg)'; return t.length > k ? t.slice(0, k) + '…' : t; };
+const spots = new Map();   // tekst van gekoppelde takken in andere mindmaps: 'map/tak' → {at, text}; text null = tak bestaat niet meer
+function spotText(id, spot) {   // synchroon wat we weten (undefined = nog aan het laden); haalt bij een nieuwere mindmap de tekst opnieuw op
+  const k = id + '/' + spot, at = store.stamp(id), c = spots.get(k);
+  if (c?.at === at) return c.text;
+  spots.set(k, { at, text: c?.text });
+  store.load(id).then(m => {
+    if (!m) return;
+    const t = findIn(m, spot); spots.set(k, { at, text: t ? t.text : null });
+    if (map && !isHome() && !editing && info.get(sel)?.node.spot === spot) ui();
+  });
+  return c?.text;
+}
 // Whiteboard: losse elementen op het doek, `map.items = [{id,kind,x,y,w,h,text,color?}]` met kind note/rect/oval/text.
 let selItem = null, boardOpen = false, lay = 0, multiMode = false;
 const more = new Set();   // bij meervoudige selectie: alle gekozen elementen (selItem is dan het laatst gekozene)
@@ -295,14 +314,15 @@ function ui() {
   $('tChild').disabled = $('tEdit').disabled = $('tTask').disabled = !i;
   if (selItem) $('tEdit').disabled = false;
   const n = i && i.node;
-  const cl = !linking && clip.get(), paste = cl && cl.id !== map.id && (store.title(cl.id) || cl.title);
+  const cl = !linking && clip.get(), paste = cl && cl.id !== map.id && (cl.spot ? cl.text : store.title(cl.id) || cl.title);
   const urls = !linking && n ? linksOf(n) : [];
   $('peek').hidden = !(linking || paste || hint || urls.length || n && (n.note || n.map || n.files?.length));
-  $('peekPaste').hidden = $('peekDrop').hidden = !paste;
-  if (paste) $('peekPaste').textContent = '🗺 Plak koppeling naar "' + paste.slice(0, 30) + '"';
+  $('peekPaste').hidden = $('peekDrop').hidden = !paste; $('peekJoin').hidden = !paste || !n;
+  if (paste) { $('peekJoin').textContent = '🗺 Koppel deze tak aan "' + short(paste) + '"'; $('peekPaste').textContent = n ? '+ Plak als nieuwe subtak' : '🗺 Plak koppeling naar "' + short(paste) + '"'; }
   const to = !linking && n?.map, toTitle = to && store.title(to), pm = $('peekMap');
   pm.hidden = !to; pm.disabled = !toTitle;
-  if (to) pm.textContent = toTitle ? '🗺 Open "' + toTitle.slice(0, 40) + '"' : '🗺 De gekoppelde mindmap staat niet op dit apparaat';
+  const at = toTitle && n.spot ? spotText(to, n.spot) : undefined;
+  if (to) pm.textContent = at === null ? '🗺 Open "' + short(toTitle) + '" (de gekoppelde tak bestaat niet meer)' : at !== undefined ? '🗺 Open "' + short(at) + '" in "' + short(toTitle) + '"' : toTitle ? '🗺 Open "' + toTitle.slice(0, 40) + '"' : '🗺 De gekoppelde mindmap staat niet op dit apparaat';
   const back = trail.at(-1)?.title;
   $('bBack').hidden = !back;
   if (back) { $('bBack').innerHTML = '←<span></span>'; $('bBack').lastChild.textContent = ' ' + back; $('bBack').title = 'Terug naar ' + back; }
@@ -617,8 +637,8 @@ document.addEventListener('keydown', e => {
   const mod = e.ctrlKey || e.metaKey, k = e.key;
   if (mod && k.toLowerCase() === 'z') { e.preventDefault(); return e.shiftKey ? timeTravel(redo, undo) : timeTravel(undo, redo); }
   if (mod && k.toLowerCase() === 'y') { e.preventDefault(); return timeTravel(redo, undo); }
-  if (mod && k.toLowerCase() === 'v' && clip.get()) { e.preventDefault(); return pasteMap(clip.get().id); }
-  if (mod && k === 'Enter' && sel) { e.preventDefault(); const to = info.get(sel)?.node.map; if (to) follow(to); return; }
+  if (mod && k.toLowerCase() === 'v' && clip.get()) { e.preventDefault(); return pasteMap(clip.get()); }
+  if (mod && k === 'Enter' && sel) { e.preventDefault(); const n = info.get(sel)?.node; if (n?.map) follow(n.map, n.spot); return; }
   if (mod || e.altKey) return;
   if (k === 'Escape' && (linking || selLink)) { linking = selLink = null; render(); return; }
   if (selLink && (k === 'Delete' || k === 'Backspace')) { e.preventDefault(); return removeSel(); }
@@ -689,30 +709,37 @@ async function openMap(m, keepTrail) {
   render(); fit();
   todoist.refresh();
 }
-// Doorklikken: een tak kan naar een andere mindmap wijzen (`node.map` = id). De terugknop volgt `trail`.
-async function follow(id) {
+// Doorklikken: een tak kan naar een andere mindmap wijzen (`node.map`), of naar een tak daarin (`node.spot`). De terugknop volgt `trail`.
+async function follow(id, spot) {
   commitEdit();
   const m = await store.load(id);
   if (!m || m.id === map?.id) return;   // niet gevonden: de knop onderin zegt dat al
-  if (map) trail = [...trail, { id: map.id, title: map.title }].slice(-50);
+  if (map) trail = [...trail, { id: map.id, title: map.title, spot: spot && sel }].slice(-50);
   openMap(m, true);
+  if (spot && !showNode(spot)) say('De gekoppelde tak bestaat niet meer in deze mindmap.');
+}
+async function goBack() {   // na een doorklik naar een tak kom je weer bij de tak uit waar je vandaan kwam
+  const t = trail.pop(), m = t && await store.load(t.id);
+  if (!m) return ui();
+  openMap(m, true); if (t.spot) showNode(t.spot);
 }
 {
   const back = Object.assign(document.createElement('button'), { id: 'bBack', hidden: true });
-  back.onclick = async () => { const m = trail.length && await store.load(trail.pop().id); m ? openMap(m, true) : ui(); };
+  back.onclick = goBack;
   $('bHome').after(back);
   const go = Object.assign(document.createElement('button'), { id: 'peekMap', hidden: true });
-  go.onclick = () => { const to = sel && info.get(sel)?.node.map; if (to) follow(to); };
+  go.onclick = () => { const n = sel && info.get(sel)?.node; if (n?.map) follow(n.map, n.spot); };
   $('peek').prepend(go);
 }
 function say(t) { hint = t; clearTimeout(hintTimer); hintTimer = setTimeout(() => { hint = ''; if (map && !isHome()) ui(); }, 6000); if (map && !isHome()) ui(); }
 // Plakken: nieuwe subtak onder de geselecteerde tak (anders onder het midden) met de titel van de mindmap, al gekoppeld
-async function pasteMap(id) {
+async function pasteMap({ id, spot }) {
   commitEdit();
   if (id === map.id) return say('Een tak kan niet doorklikken naar de mindmap waar hij zelf in staat.');
   const m = await store.load(id);
   if (!m) return say('Die mindmap staat (nog) niet op dit apparaat.');
-  const p = info.get(sel)?.node || map.root, c = { id: uid(), text: m.title, children: [], map: id };
+  const p = info.get(sel)?.node || map.root, t = spot && findIn(m, spot), c = { id: uid(), text: t ? t.text : m.title, children: [] };
+  setJump(c, id, t && spot);
   if (p === map.root) {
     const left = p.children.filter(x => x.side === 'left').length;
     c.side = left < p.children.length - left ? 'left' : 'right'; c.color = nextColor();
@@ -721,35 +748,57 @@ async function pasteMap(id) {
   hint = ''; selLink = linking = selItem = null;
   change(() => { p.collapsed = false; p.children.push(c); sel = c.id; });
   ensureVisible(c.id);
+  if (spot && !t) say('Die tak bestaat niet meer; de koppeling gaat naar de hele mindmap.');
+}
+// De geselecteerde tak zelf koppelen aan wat gekopieerd is
+async function joinClip() {
+  commitEdit();
+  const c = clip.get(), n = info.get(sel)?.node; if (!c || !n || c.id === map.id) return;
+  const m = await store.load(c.id);
+  if (!m) return say('Die mindmap staat (nog) niet op dit apparaat.');
+  if (info.get(sel)?.node !== n) return;
+  const ok = !c.spot || findIn(m, c.spot);
+  clip.set(null); change(() => setJump(n, c.id, ok && c.spot));
+  if (!ok) say('Die tak bestaat niet meer; de koppeling gaat naar de hele mindmap.');
+}
+// Koppeling naar de geselecteerde tak kopiëren, om in een andere mindmap te gebruiken (het midden = de hele mindmap)
+function copySpot() {
+  commitEdit();
+  const n = info.get(sel)?.node; if (!n) return;
+  const spot = n === map.root ? undefined : n.id;
+  clip.set({ id: map.id, title: map.title, spot, text: spot && short(n.text, 60) });
+  navigator.clipboard?.writeText(location.origin + location.pathname + addrOf(map.id, spot)).catch(() => {});
+  say(`Koppeling naar "${short(n.text)}" gekopieerd. Open de andere mindmap, selecteer de tak en tik onderin op "Koppel deze tak".`);
 }
 document.addEventListener('paste', e => {   // adres van een mindmap plakken (Ctrl+V) zonder dat je in een tekstveld staat
   if (!map || isHome() || editing || !$('fmt').hidden || !$('dlg').hidden || e.target.closest?.('input,textarea,select,[contenteditable="true"],[contenteditable="plaintext-only"]')) return;
-  const id = mapIdOf(e.clipboardData?.getData('text') || '');
-  if (id) { e.preventDefault(); pasteMap(id); }
+  const to = mapIdOf(e.clipboardData?.getData('text') || '');
+  if (to) { e.preventDefault(); pasteMap(to); }
 });
 // Kiezen uit het overzicht: het overzicht opent in een kiesstand; een tik op een kaart koppelt de tak en brengt je terug
 async function pickFromPortal(nodeId) {
   const n = info.get(nodeId)?.node; if (!n) return;
   commitEdit(); flush();
   picking = { node: nodeId, target: n.map };
-  $('pPickText').textContent = 'Kies de mindmap waar "' + (n.text.trim() || 'deze tak').replace(/\s+/g, ' ').slice(0, 40) + '" naar doorklikt.';
+  $('pPickText').textContent = 'Kies de mindmap waar "' + (n.text.trim() || 'deze tak').replace(/\s+/g, ' ').slice(0, 40) + '" naar doorklikt. Naar één tak: zoek hem op en tik op de treffer.';
   await drawList();   // eerst de kaarten opbouwen, anders staan heel even de oude (zonder kiesstand) in beeld
   if (picking?.node !== nodeId) return;
   document.body.classList.add('home', 'picking'); document.title = 'Kies een mindmap';
 }
-function endPick(id) {
+function endPick(id, spot) {
   const p = picking; if (!p) return;
   picking = null; document.body.classList.remove('home', 'picking');
   const n = info.get(p.node)?.node;
-  if (n && id && id !== map.id && id !== n.map) change(() => { n.map = id; });
+  if (n && id && id !== map.id && (id !== n.map || spot !== n.spot)) change(() => setJump(n, id, spot));
   select(p.node); render();
 }
 {
   const mk = (id, text, title) => Object.assign(document.createElement('button'), { id, textContent: text, title: title || '', hidden: true });
   const put = mk('peekPaste', ''), drop = mk('peekDrop', '✕', 'Gekopieerde koppeling weggooien');
-  put.onclick = () => { const c = clip.get(); if (c) pasteMap(c.id); };
+  const join = mk('peekJoin', ''); join.onclick = joinClip;
+  put.onclick = () => { const c = clip.get(); if (c) pasteMap(c); };
   drop.onclick = () => { clip.set(null); ui(); };
-  $('peekMap').after(put, drop);
+  $('peekMap').after(join, put, drop);
   const bar = document.createElement('div'); bar.id = 'pPick';
   bar.innerHTML = '<span id="pPickText"></span><button type="button">Annuleren</button>';
   bar.lastChild.onclick = () => endPick();
@@ -862,7 +911,10 @@ let drawRun = 0, lastQ = '';
 async function goToHit(mapId, id) {   // mindmap openen, ingeklapte takken erboven uitklappen, tak selecteren en in beeld zetten
   commitEdit(); flush();
   const m = map?.id === mapId ? map : await store.load(mapId); if (!m) return;
-  openMap(m);
+  openMap(m); showNode(id);
+}
+function showNode(id) {   // tak of whiteboard-element in de open mindmap tonen; false als hij niet (meer) bestaat
+  if (!findIn(map, id)) return false;
   if (map.items?.some(i => i.id === id)) { sel = null; selItem = id; }
   else {
     (function walk(n, up) {
@@ -872,12 +924,13 @@ async function goToHit(mapId, id) {   // mindmap openen, ingeklapte takken erbov
     sel = id;
   }
   render();
-  const g = geo.get(id); if (!g) return;
+  const g = geo.get(id); if (!g) return true;
   if (view.s < .8) view.s = 1;
   view.x = canvas.clientWidth / 2 - (g.x + g.w / 2) * view.s; view.y = canvas.clientHeight / 2 - (g.y + g.h / 2) * view.s;
   applyView();
   const el = els.get(id) || iels.get(id);
   if (el) { el.classList.remove('found'); void el.offsetWidth; el.classList.add('found'); setTimeout(() => el.classList.remove('found'), 2600); }
+  return true;
 }
 // Takenoverzicht: alle taken (Todoist én alleen-in-mindmap) uit de mindmaps in de gekozen map, inclusief submappen
 let taskMap = '', taskDone = false, taskWhen = '';   // taskWhen: '' alles, 'late', 'today', 'week'   // filter op één mindmap; afgeronde taken tonen. Bewust niet onthouden
@@ -1061,7 +1114,7 @@ async function drawList() {
     card.onkeydown = e => { if (e.key === 'Enter' && e.target === card) choose(); };
     card.querySelector('.cp').onclick = () => {
       clip.set({ id: m.id, title: m.title });
-      $('pMsg').textContent = `Koppeling naar "${m.title}" gekopieerd. Open de andere mindmap, selecteer de tak waar hij onder moet en tik onderin op "Plak koppeling" (of Ctrl+V).`;
+      $('pMsg').textContent = `Koppeling naar "${m.title}" gekopieerd. Open de andere mindmap, selecteer de tak en tik onderin op "Koppel deze tak" of "Plak als nieuwe subtak" (Ctrl+V).`;
       navigator.clipboard?.writeText(location.origin + location.pathname + '#m=' + m.id).catch(() => {});   // ook als adres, voor Ctrl+V of het linkveld
     };
     del.onclick = async () => {
@@ -1101,7 +1154,7 @@ async function drawList() {
       for (const [label, val] of h.fields.filter(f => f[0]).slice(0, 2)) {
         const x = document.createElement('span'); x.className = 'hx'; x.append(label + ' ', ...marked(val, terms, 120)); b.append(x);
       }
-      b.onclick = () => picking ? endPick(m.id) : goToHit(m.id, h.id);
+      b.onclick = () => picking ? endPick(m.id, h.id === m.root.id ? undefined : h.id) : goToHit(m.id, h.id);
       sec.append(b);
     }
     if (!showAll) {
@@ -1244,15 +1297,17 @@ function showPortal() {
   if (location.hash) history.pushState(null, '', location.pathname + location.search);
   drawList();
 }
-async function route() {   // adres bepaalt wat je ziet: #m=<id> is een mindmap, anders het overzicht
-  const id = new URLSearchParams(location.hash.slice(1)).get('m');
+async function route() {   // adres bepaalt wat je ziet: #m=<id> is een mindmap (met &n=<tak-id> meteen bij die tak), anders het overzicht
+  const q = new URLSearchParams(location.hash.slice(1)), id = q.get('m'), spot = q.get('n');
+  if (id && spot) history.replaceState(null, '', addrOf(id));
   if (picking) { picking = null; document.body.classList.remove('picking'); }
   if (!id) return showPortal();
-  if (map?.id === id && !isHome()) return;
-  const back = !isHome() && trail.at(-1)?.id === id;   // browser-terug na een doorklik
-  if (back) trail.pop();
+  const lost = () => say('Die tak bestaat niet meer in deze mindmap.');
+  if (map?.id === id && !isHome()) { if (spot) { commitEdit(); showNode(spot) || lost(); } return; }
+  if (!spot && !isHome() && trail.at(-1)?.id === id) return goBack();   // browser-terug na een doorklik
   const m = await store.load(id);
-  m ? openMap(m, back) : showPortal();
+  if (!m) return showPortal();
+  openMap(m); if (spot) showNode(spot) || lost();
 }
 addEventListener('popstate', route);
 $('bHome').onclick = showPortal;
@@ -1411,7 +1466,7 @@ function outline() {
     for (const c of n.children) {
       const t = c.task && !c.task.gone ? c.task : null;
       s += '  '.repeat(depth) + '- ' + (t ? (t.done ? '[x] ' : '[ ] ') : '') + label(c)
-        + (c.map ? ' (→ mindmap "' + (store.title(c.map) || '?') + '")' : '')
+        + (c.map ? (c.spot ? ' (→ tak in mindmap "' : ' (→ mindmap "') + (store.title(c.map) || '?') + '")' : '')
         + (t?.due && !t.done ? ' (deadline ' + fmtDue(t.due) + ')' : '') + '\n';
       if (c.note) s += '  '.repeat(depth + 1) + '> ' + flat(c.note) + '\n';
       for (const f of c.files || []) s += '  '.repeat(depth + 1) + '- 📎 ' + f.name + '\n';
@@ -1477,6 +1532,18 @@ const format = (() => {
   browse.type = 'button'; browse.id = 'fMapBrowse'; browse.textContent = 'Kies uit overzicht…';
   browse.onclick = () => { const nid = id; close(); pickFromPortal(nid); };
   pair.className = 'pair'; pair.append(pick, browse); grp.className = 'grp'; grp.append('Doorklikken naar mindmap', pair);
+  const spotSel = document.createElement('select');   // tweede lijst: welke tak in de gekozen mindmap
+  spotSel.id = 'fSpot'; spotSel.hidden = true; spotSel.setAttribute('aria-label', 'Tak in die mindmap');
+  spotSel.onchange = () => { const n = node(); if (n?.map) change(() => setJump(n, n.map, spotSel.value)); };
+  grp.append(spotSel);
+  function fillSpots(n, m) {
+    spotSel.hidden = !m; if (!m) return;
+    const opts = [new Option('Hele mindmap', '')];
+    (function walk(x, depth) { for (const c of x.children) { opts.push(new Option('\u00a0\u00a0\u00a0'.repeat(depth) + short(c.text, 60), c.id)); walk(c, depth + 1); } })(m.root, 0);
+    for (const i of m.items || []) if (i.text.trim() || i.id === n.spot) opts.push(new Option('▦ ' + short(i.text, 60), i.id));
+    if (n.spot && !opts.some(o => o.value === n.spot)) opts.push(new Option('(tak bestaat niet meer)', n.spot));
+    spotSel.replaceChildren(...opts); spotSel.value = n.spot || '';
+  }
   $('fNote').closest('label').before(grp);
   async function fillMaps() {
     const n = node(); if (!n) return;
@@ -1492,6 +1559,7 @@ const format = (() => {
     if (n.map && !all.some(m => m.id === n.map)) opts.push(new Option('(staat niet op dit apparaat)', n.map));
     opts.push(new Option('+ Nieuwe mindmap "' + (n.text.trim() || FRESH).replace(/\s+/g, ' ').slice(0, 40) + '"', '\n'));
     pick.replaceChildren(...opts); pick.value = n.map || '';
+    fillSpots(n, all.find(m => m.id === n.map));
   }
   pick.onchange = async () => {
     const n = node(); if (!n) return;
@@ -1501,7 +1569,7 @@ const format = (() => {
       if (map.folder) m.folder = map.folder;
       await store.save(m); to = m.id;
     }
-    change(() => { if (to) n.map = to; else delete n.map; });
+    change(() => setJump(n, to));
     fillMaps();
   };
   function close() {
@@ -1509,9 +1577,9 @@ const format = (() => {
     const n = node(), note = $('fNote').value.trim(); let link = $('fLink').value.trim();
     const to = mapIdOf(link); if (to) link = '';   // adres van een mindmap in deze app wordt een doorklik, geen weblink
     if (link && !/^https?:\/\//i.test(link)) link = 'https://' + link;
-    const relink = to && to !== map.id && to !== n?.map;
+    const relink = to && to.id !== map.id && (to.id !== n?.map || to.spot !== n?.spot);
     if (n && (note !== (n.note || '') || link !== (n.link || '') || relink))
-      change(() => { if (note) n.note = note; else delete n.note; if (link) n.link = link; else delete n.link; if (relink) n.map = to; });
+      change(() => { if (note) n.note = note; else delete n.note; if (link) n.link = link; else delete n.link; if (relink) setJump(n, to.id, to.spot); });
     $('fmt').hidden = true; $('shade').hidden = true; id = null;
   }
   const setTheme = () => { map.theme = { style: $('fStyle').value, edge: $('fEdge').value, palette: $('fPal').value }; touch(); render(); draw(); };
@@ -1542,6 +1610,9 @@ const ctx = (() => {
       const urls = linksOf(n).slice(0, 4);
       if (urls.length) parts.push(div('list urls', urls.map(u => btn('🔗 Open ' + shortUrl(u), () => { close(); window.open(u, '_blank', 'noopener'); }, u))));
       parts.push(div('list', PARTS.map(([t, at]) => btn(t, () => { close(); format.open(at); }))));
+      const c = clip.get();
+      parts.push(div('list', [btn('🗺 Kopieer koppeling', () => { close(); copySpot(); }, 'Kopieer een koppeling naar deze tak, om in een andere mindmap te gebruiken'),
+        ...(c && c.id !== map.id ? [btn('🗺 Koppel aan "' + short(c.spot ? c.text : store.title(c.id) || c.title, 24) + '"', () => { close(); joinClip(); })] : [])]));
       parts.push(div('list', tools(['tChild', 'tSib', 'tEdit', 'tFold', 'tLink', 'tTask', 'tDel'])));
     } else if (it) {
       parts.push(div('chips', ICOL.map((c, k) => swatch(c.f, k === (it.color || 0), () => { const l = picks().map(item).filter(Boolean); change(() => { for (const o of l) o.color = k; }); }))));
